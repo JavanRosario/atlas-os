@@ -1,0 +1,58 @@
+name: Pós-Merge (Build e Versionamento)
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-bump:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Dar permissão ao Maven Wrapper
+        run: chmod +x mvnw
+
+      - name: Rodar Build e Testes
+        run: ./mvnw verify
+
+      - name: Incrementar versão Patch no pom.xml e criar Tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@://github.com"
+
+          # Lê a versão atual do pom.xml (ex: 0.0.1-SNAPSHOT -> 0.0.1)
+          VERSAO_ATUAL=$(./mvnw help:evaluate -Dexpression=project.version -q -DforceStdout | sed 's/-SNAPSHOT//')
+          
+          # Quebra em Major.Minor.Patch e soma +1 no Patch
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSAO_ATUAL"
+          NOVA_VERSAO="$MAJOR.$MINOR.$((PATCH + 1))"
+
+          echo "Atualizando versão de $VERSAO_ATUAL para $NOVA_VERSAO"
+
+          # Atualiza o pom.xml sem gerar arquivo pom.xml.versionsBackup
+          ./mvnw versions:set -DnewVersion="$NOVA_VERSAO" -DgenerateBackupPoms=false
+
+          # Comita, cria a tag e envia para a main
+          git add pom.xml
+          git commit -m "ci(versao): incrementa versao para $NOVA_VERSAO [skip ci]"
+          git tag "v$NOVA_VERSAO"
+          git push origin main --tags
