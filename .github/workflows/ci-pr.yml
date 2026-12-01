@@ -5,6 +5,13 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
+    paths:
+      - 'atlas-os-backend/**'
+      - '.github/workflows/ci-pr.yml'
+
+defaults:
+  run:
+    working-directory: atlas-os-backend
 
 jobs:
   build-and-test:
@@ -20,6 +27,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
           cache: 'maven'
+          cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Compilar e Validar Projeto
         run: mvn clean verify
