@@ -1,6 +1,6 @@
-package com.atlasos.atlas_os_backend.api.mapper.celularMapper;
+package com.atlasos.atlas_os_backend.api.v1.mapper.celularMapper;
 
-import com.atlasos.atlas_os_backend.api.dto.CelularDto;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularDto;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

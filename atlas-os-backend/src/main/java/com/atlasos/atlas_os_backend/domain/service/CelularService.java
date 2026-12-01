@@ -1,9 +1,9 @@
 package com.atlasos.atlas_os_backend.domain.service;
 
-import com.atlasos.atlas_os_backend.api.dto.CelularDto;
-import com.atlasos.atlas_os_backend.api.dto.CelularFiltro;
-import com.atlasos.atlas_os_backend.api.especification.CelularSpecification;
-import com.atlasos.atlas_os_backend.api.mapper.celularMapper.CelularResponseMapper;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularDto;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularFiltro;
+import com.atlasos.atlas_os_backend.infrastructure.spec.CelularSpecification;
+import com.atlasos.atlas_os_backend.api.v1.mapper.celularMapper.CelularResponseMapper;
 import com.atlasos.atlas_os_backend.domain.exception.CelularNaoEncontradoException;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import com.atlasos.atlas_os_backend.domain.repository.CelularRepository;

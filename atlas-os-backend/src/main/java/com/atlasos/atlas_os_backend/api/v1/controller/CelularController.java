@@ -1,9 +1,9 @@
-package com.atlasos.atlas_os_backend.api.controller;
+package com.atlasos.atlas_os_backend.api.v1.controller;
 
-import com.atlasos.atlas_os_backend.api.dto.CelularDto;
-import com.atlasos.atlas_os_backend.api.dto.CelularFiltro;
-import com.atlasos.atlas_os_backend.api.literal.ApiBasePaths;
-import com.atlasos.atlas_os_backend.api.mapper.celularMapper.CelularResponseMapper;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularDto;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularFiltro;
+import com.atlasos.atlas_os_backend.api.v1.literal.ApiBasePaths;
+import com.atlasos.atlas_os_backend.api.v1.mapper.celularMapper.CelularResponseMapper;
 import com.atlasos.atlas_os_backend.domain.service.CelularService;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;

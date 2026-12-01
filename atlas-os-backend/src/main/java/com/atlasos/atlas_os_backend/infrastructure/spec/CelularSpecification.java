@@ -1,6 +1,6 @@
-package com.atlasos.atlas_os_backend.api.especification;
+package com.atlasos.atlas_os_backend.infrastructure.spec;
 
-import com.atlasos.atlas_os_backend.api.dto.CelularFiltro;
+import com.atlasos.atlas_os_backend.api.v1.dto.CelularFiltro;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import org.springframework.data.jpa.domain.Specification;
 

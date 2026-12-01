@@ -1,4 +1,4 @@
-package com.atlasos.atlas_os_backend.api.controller;
+package com.atlasos.atlas_os_backend.api.v1.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
