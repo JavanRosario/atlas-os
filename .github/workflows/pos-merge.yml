@@ -37,8 +37,8 @@ jobs:
           cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Rodar Build e Testes
-        run: mvn verify
-
+       run: mvn verify -Dspring.profiles.active=test
+       
       - name: Incrementar versão Patch no pom.xml e criar Tag
         run: |
           git config user.name "github-actions[bot]"
