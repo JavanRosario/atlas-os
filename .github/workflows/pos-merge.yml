@@ -5,9 +5,16 @@ on:
     types: [closed]
     branches:
       - main
+    paths:
+      - 'atlas-os-backend/**'
+      - '.github/workflows/pos-merge.yml'
 
 permissions:
   contents: write
+
+defaults:
+  run:
+    working-directory: atlas-os-backend
 
 jobs:
   build-and-bump:
@@ -27,6 +34,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
           cache: 'maven'
+          cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Rodar Build e Testes
         run: mvn verify
@@ -36,19 +44,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@://github.com"
 
-          # Lê a versão atual do pom.xml (ex: 0.0.1-SNAPSHOT -> 0.0.1)
           VERSAO_ATUAL=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout | sed 's/-SNAPSHOT//')
-          
-          # Quebra em Major.Minor.Patch e soma +1 no Patch
           IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSAO_ATUAL"
           NOVA_VERSAO="$MAJOR.$MINOR.$((PATCH + 1))"
 
           echo "Atualizando versão de $VERSAO_ATUAL para $NOVA_VERSAO"
 
-          # Atualiza o pom.xml sem gerar arquivo pom.xml.versionsBackup
           mvn versions:set -DnewVersion="$NOVA_VERSAO" -DgenerateBackupPoms=false
 
-          # Comita, cria a tag e envia para a main
           git add pom.xml
           git commit -m "ci(versao): incrementa versao para $NOVA_VERSAO [skip ci]"
           git tag "v$NOVA_VERSAO"
