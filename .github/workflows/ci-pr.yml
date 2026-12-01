@@ -30,4 +30,5 @@ jobs:
           cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Compilar e Validar Projeto
-        run: mvn clean verify
+        run: mvn clean verify -Dspring.profiles.active=test
+
