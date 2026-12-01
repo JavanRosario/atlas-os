@@ -2,9 +2,11 @@ package com.atlasos.atlas_os_backend.domain.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.Getter;
 
 @Entity
 @Data
+@Getter
 public class Empresa {
 
     @Id
