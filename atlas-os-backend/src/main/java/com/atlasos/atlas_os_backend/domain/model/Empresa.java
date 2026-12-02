@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.Getter;
 
+import java.time.Instant;
+
 @Entity
 @Data
 @Getter
@@ -25,4 +27,7 @@ public class Empresa {
 
     @Column(name = "bo_assinatura")
     private boolean statusAssinatura;
+
+    @Column(name = "dt_validade")
+    private Instant validade;
 }
