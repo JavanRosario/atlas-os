@@ -1,0 +1,951 @@
+{
+  "projeto": "Atlas OS",
+  "versao": "2.0",
+  "padraoBackend": "Java 21 LTS + Spring Boot + Spring Data JPA + Spring Security (JWT/RBAC) + ProblemDetail (RFC 7807) + Arquitetura Modular (DDD/CQRS leve) + PostgreSQL 17 + Flyway + Testcontainers + Docker/Kubernetes",
+  "stackFrontend": "Vite + React (JavaScript) + Material UI (MUI) + React Router + Axios + Context API + React Hook Form (tema claro corporativo minimalista)",
+  "labels": [
+    { "name": "epic:base", "color": "5319E7", "description": "Base técnica, padronização arquitetural e infraestrutura de código" },
+    { "name": "epic:infra", "color": "0052CC", "description": "Docker Hardened, Actuator, CI/CD DevSecOps (Trivy/Sonar) e K8s/Helm" },
+    { "name": "epic:auth", "color": "B60205", "description": "Autenticação JWT, SecurityChecks, multi-tenant e perfis de acesso" },
+    { "name": "epic:clientes", "color": "0E8A16", "description": "Clientes, aparelhos e catálogo de celulares" },
+    { "name": "epic:os", "color": "1D76DB", "description": "Ordens de Serviço (core do negócio)" },
+    { "name": "epic:portal", "color": "006B75", "description": "Portal público do cliente e notificações" },
+    { "name": "epic:estoque", "color": "FBCA04", "description": "Estoque de peças, insumos e movimentações" },
+    { "name": "epic:financeiro", "color": "D93F0B", "description": "Financeiro, caixa, comissões e dashboard" },
+    { "name": "epic:saas", "color": "C5DEF5", "description": "Gestão SaaS de empresas e assinaturas" },
+    { "name": "epic:frontend", "color": "61DAFB", "description": "Telas, componentes e arquitetura Frontend React + MUI" },
+    { "name": "release:mvp", "color": "0052CC", "description": "Release 1 — MVP operacional ponta a ponta" },
+    { "name": "release:v1", "color": "5319E7", "description": "Release 2 — Portal, Estoque e Financeiro" },
+    { "name": "release:v2", "color": "BFDADC", "description": "Release 3 — Fotos, Comissões e Escala SaaS" },
+    { "name": "camada:backend", "color": "1F883D", "description": "API Java / Spring Boot / PostgreSQL / Flyway" },
+    { "name": "camada:frontend", "color": "007FFF", "description": "Interface Web React (Vite + JS + Material UI)" },
+    { "name": "camada:fullstack", "color": "8250DF", "description": "Alterações integradas backend + frontend" },
+    { "name": "prioridade:alta", "color": "D73A4A", "description": "Prioridade Must / crítica" },
+    { "name": "prioridade:media", "color": "FBCA04", "description": "Prioridade Should / importante" },
+    { "name": "prioridade:baixa", "color": "0E8A16", "description": "Prioridade Could / desejável" }
+  ],
+  "milestones": [
+    {
+      "title": "MVP - Base e OS",
+      "description": "Fluxo mínimo completo em produção: base arquitetural, Auth JWT multi-tenant, Empresas, Clientes/Aparelhos e Ordem de Serviço com PDF."
+    },
+    {
+      "title": "V1 - Portal, Estoque e Financeiro",
+      "description": "Portal público da OS com aprovação online, notificações, estoque de peças integrado à OS, caixa/financeiro, dashboard e bloqueio de assinatura."
+    },
+    {
+      "title": "V2 - SaaS, Comissões e Escala",
+      "description": "Fotos na OS (Local/S3), comissões de técnicos e onboarding self-service com trial de 14 dias."
+    }
+  ],
+  "issues": [
+    {
+      "code": "BASE-01",
+      "title": "[BASE-01] Alinhar Estado/Cidade, ampliar telefone, configurar spring.profiles.group YAML, UTC e SpringDataAuditingConfig",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:base", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-01"],
+      "rns": ["RN-11"],
+      "story": "Como desenvolvedor, quero padronizar o projeto com spring.profiles.group em YAML (base/dev/docker/prod), auditoria JPA UTC e entidades alinhadas às migrations Flyway, para validar o schema no PostgreSQL com ddl-auto=validate sem poluir produção com seeds.",
+      "criteriosAceitacao": [
+        "Dado o PostgreSQL limpo, Quando o Flyway aplicar V001..V006 e o Hibernate iniciar com ddl-auto=validate, Então todas as entidades validam sem erros.",
+        "Dado os grupos de profile em application.yml (development, docker, production), Quando subir em production, Então afterMigrate.sql NÃO roda, show-sql=false e open-in-view=false.",
+        "Dado o SpringDataAuditingConfig ativo, Quando salvar uma entidade auditável, Então grava timestamps UTC truncados em ms e auditor via AuditorAware."
+      ],
+      "checklistTecnico": [
+        "Alinhar Estado.java (cd_estado, nm_nome) e Cidade.java (nm_nome) à V002",
+        "Criar migration V006__amplia-telefone-empresa.sql (varchar(20))",
+        "Migrar configs para application.yml + application-base.yml + application-development-env.yml + application-docker-env.yml + application-production-env.yml",
+        "Mover afterMigrate.sql para db/testdata/ habilitado apenas em development-env",
+        "Configurar TimeZone.setDefault(UTC) no AtlasOsBackendApplication e criar SpringDataAuditingConfig (@EnableJpaAuditing)"
+      ]
+    },
+    {
+      "code": "BASE-02",
+      "title": "[BASE-02] Implementar exceções de domínio e ApiExceptionHandler com ProblemDetail nativo (RFC 7807)",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:base", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-02"],
+      "rns": ["RN-14"],
+      "story": "Como consumidor da API (frontend React), quero receber erros no formato oficial ProblemDetail (RFC 7807 nativo do Spring) com semântica HTTP moderna (400/403/404/409/422/500), para exibir feedbacks claros sem classe manual legada nem vazamento de stack trace.",
+      "criteriosAceitacao": [
+        "Dado um GET para recurso inexistente, Quando EntidadeNaoEncontradaException for lançada, Então retorna HTTP 404 com ProblemDetail (status, type, title, detail).",
+        "Dado violação de regra de negócio (NegocioException), Quando ocorrer, Então retorna HTTP 422 Unprocessable Entity com ProblemDetail.",
+        "Dado violação de unicidade, EntidadeEmUsoException ou ObjectOptimisticLockingFailureException (@Version), Quando ocorrer, Então retorna HTTP 409 Conflict.",
+        "Dado POST com campos inválidos (@Valid), Quando falhar, Então retorna HTTP 400 com propriedade fields (mapa campo -> mensagem via MessageSource)."
+      ],
+      "checklistTecnico": [
+        "Criar NegocioException, EntidadeNaoEncontradaException e EntidadeEmUsoException em domain.exception",
+        "Fazer CelularNaoEncontradoException estender EntidadeNaoEncontradaException e corrigir parâmetro celularId",
+        "Criar ApiExceptionHandler (@RestControllerAdvice + @RequiredArgsConstructor + @Slf4j) usando org.springframework.http.ProblemDetail nativo",
+        "Ativar fail-on-unknown-properties=true e fail-on-ignored-properties=true no Jackson",
+        "Escrever testes MockMvc validando 400, 403, 404, 409, 422 e 500"
+      ]
+    },
+    {
+      "code": "BASE-03",
+      "title": "[BASE-03] Desacoplar Celular (CQRS QueryService), SpringDocConfig JWT e Testcontainers PostgreSQL 17 (@ServiceConnection)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:base", "release:mvp", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-03"],
+      "rns": ["RN-12"],
+      "story": "Como desenvolvedor, quero isolar domain de api aplicando CQRS leve em Celular, configurar SpringDoc com Bearer JWT e padronizar a base de testes de integração com Testcontainers PostgreSQL 17, para garantir testes confiáveis contra banco real.",
+      "criteriosAceitacao": [
+        "Dado CelularService e CelularQueryService, Quando inspecionar imports da camada domain, Então não há nenhuma dependência de api.v1.* nem Specification.where() deprecado.",
+        "Dado uma classe de teste estendendo AbstractPersistenceIT ou AbstractPresentationIT, Quando rodar mvn verify, Então sobe PostgreSQL 17 automaticamente via @ServiceConnection e aplica Flyway."
+      ],
+      "checklistTecnico": [
+        "Mover CelularFiltro para domain.filter, renomear pacote celularMapper para api.v1.mapper e separar CelularQueryService (@Transactional(readOnly = true))",
+        "Remover Specification.where() deprecado em CelularSpecification",
+        "Criar SpringDocConfig com @SecurityScheme Bearer JWT e respostas globais ProblemDetail",
+        "Criar TestcontainerPostgreSQLConfig (@Bean @ServiceConnection postgres:17-alpine) e classes base AbstractPersistenceIT, AbstractApplicationIT e AbstractPresentationIT"
+      ]
+    },
+    {
+      "code": "AUTH-01",
+      "title": "[AUTH-01] Modelar Empresa, Usuario (UserDetails), PerfilUsuario (4 papéis), repositórios e migração V005",
+      "milestone": "MVP - Base e OS",
+      "status": "In Review",
+      "labels": ["epic:auth", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-04"],
+      "rns": ["RN-03"],
+      "story": "Como sistema, quero persistir empresas (tenants) e usuários com e-mail único, senha e perfil implementando UserDetails, para servir de base à autenticação multi-tenant.",
+      "criteriosAceitacao": [
+        "Dado as migrations V003, V004 e V005 aplicadas, Quando consultar o schema atlas_os, Então as tabelas empresa e usuario possuem todas as colunas, constraint única uk_usuario_email e índice idx_usuario_empresa_id.",
+        "Dado um Usuario salvo, Quando buscar via UsuarioRepository.findByEmail, Então o usuário é retornado com getUsername() igual ao e-mail e autoridade ROLE_<PERFIL>.",
+        "Dado o enum PerfilUsuario, Quando listar seus valores, Então suporta os 4 papéis definidos: SUPER_ADMIN, GERENTE, TECNICO e ATENDENTE."
+      ],
+      "checklistTecnico": [
+        "Atualizar PerfilUsuario para os 4 papéis (SUPER_ADMIN, GERENTE, TECNICO, ATENDENTE)",
+        "Manter UsuarioTest e UsuarioEmpresaRepositoryTest cobrindo unicidade de e-mail e UserDetails"
+      ]
+    },
+    {
+      "code": "AUTH-02",
+      "title": "[AUTH-02] Autenticação JWT (login, refresh, BCrypt, AuthUserDetailService, /usuarios/me e reset senha com hash de token)",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:auth", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-04"],
+      "rns": ["RN-01", "RN-03"],
+      "story": "Como usuário cadastrado, quero autenticar com e-mail e senha recebendo access/refresh JWT, consultar meu perfil via rota identity-bound (/v1/usuarios/me) e redefinir senha com token seguro hasheado, garantindo autenticação stateless segura e recuperação confiável de acesso.",
+      "criteriosAceitacao": [
+        "Dado credenciais válidas em POST /v1/auth/login, Então retorna HTTP 200 com accessToken JWT (sub=usuario_id, empresa_id, authorities) e refreshToken.",
+        "Dado credenciais inválidas, Então retorna HTTP 401 sem revelar se falhou e-mail ou senha.",
+        "Dado solicitação de reset de senha, Então gera token aleatório salvando apenas o HASH no banco (VerificationTokenHasher) com expiração curta e uso único."
+      ],
+      "checklistTecnico": [
+        "Criar PasswordEncoderConfig (BCryptPasswordEncoder) e AuthUserDetailService (@RequiredArgsConstructor, @Transactional(readOnly = true))",
+        "Implementar geração/validação JWT com chaves externalizadas via @ConfigurationProperties (zero segredo hardcoded)",
+        "Criar AuthController (/v1/auth/login, /v1/auth/refresh), endpoint identity-bound GET /v1/usuarios/me e fluxo VerificationTokenHasher",
+        "Adicionar testes unitários e de integração cobrindo sucesso, senha errada, token expirado e uso único"
+      ]
+    },
+    {
+      "code": "AUTH-03",
+      "title": "[AUTH-03] Implementar ResourceServerConfig, SecurityChecks, SecurityAnnotations (@CheckSecurity) e isolamento multi-tenant",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:auth", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-05"],
+      "rns": ["RN-01", "RN-02"],
+      "story": "Como plataforma SaaS, quero desacoplar a autorização numa interface SecurityChecks + implementação OAuth2SecurityChecksImpl + SecurityAnnotations, garantindo isolamento multi-tenant e bloqueio por assinatura vencida.",
+      "criteriosAceitacao": [
+        "Dado um usuário da Empresa A, Quando tentar ler/editar recurso da Empresa B, Então a API bloqueia com HTTP 403 ou 404.",
+        "Dado Empresa com assinatura vencida/inativa, Quando tentar POST/PUT/DELETE, Então retorna HTTP 403 ProblemDetail informando assinatura irregular.",
+        "Dado requisição sem token em /v1/**, Então retorna HTTP 401."
+      ],
+      "checklistTecnico": [
+        "Configurar ResourceServerConfig (Spring Security 6/7 lambda DSL, STATELESS, JwtGrantedAuthoritiesDelegatingConverter)",
+        "Criar interface SecurityChecks na camada de aplicação e implementação @Service(\"securityChecks\") OAuth2SecurityChecksImpl lendo Jwt via pattern matching",
+        "Criar SecurityAnnotations (@CheckSecurity) com @PreAuthorize/@PostAuthorize limpos e zero SpEL em controllers",
+        "Implementar matriz de testes de segurança (401, 403 papel insuficiente, cross-tenant e autorizado) com SecurityMockMvcRequestPostProcessors.jwt()"
+      ]
+    },
+    {
+      "code": "AUTH-04",
+      "title": "[AUTH-04] Implementar CRUD de usuários da empresa e alteração da própria senha",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:auth", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-06"],
+      "rns": ["RN-01", "RN-03"],
+      "story": "Como GERENTE, quero cadastrar, editar e listar os usuários (gerentes, técnicos e atendentes) da minha empresa, para controlar quem opera o sistema na minha assistência.",
+      "criteriosAceitacao": [
+        "Dado um GERENTE autenticado, Quando cadastrar um TECNICO com e-mail inédito, Então o usuário é salvo vinculado à empresa do gerente com senha criptografada em BCrypt e retorna HTTP 201.",
+        "Dado um e-mail já cadastrado, Quando tentar criar outro usuário com o mesmo e-mail, Então a API retorna HTTP 400 (NegocioException) sem vazar erro SQL.",
+        "Dado um TECNICO ou ATENDENTE autenticado, Quando tentar alterar a própria senha informando a senha atual correta via PUT /v1/usuarios/{id}/senha, Então a senha é atualizada com HTTP 204."
+      ],
+      "checklistTecnico": [
+        "Criar CadastroUsuarioService com buscarOuFalhar, validação de duplicidade (detach) e hash BCrypt",
+        "Criar UsuarioController, UsuarioInput, UsuarioResumoModel, AlteracaoSenhaInput e mapper MapStruct",
+        "Garantir via @CheckSecurity que GERENTE nunca crie SUPER_ADMIN nem acesse usuários de outra empresa",
+        "Adicionar testes unitários e de integração"
+      ]
+    },
+    {
+      "code": "AUTH-05",
+      "title": "[AUTH-05] Criar tela de Login (React + MUI + React Hook Form) integrada ao AuthContext",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:auth", "epic:frontend", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-07"],
+      "rns": ["RN-01", "RN-02"],
+      "story": "Como usuário do Atlas OS, quero fazer login numa tela corporativa minimalista em React + Material UI com validação de campos e feedback de erro, para acessar o sistema com segurança.",
+      "criteriosAceitacao": [
+        "Dado um visitante não autenticado, Quando acessar qualquer rota interna, Então é redirecionado para /login.",
+        "Dado e-mail e senha válidos preenchidos no formulário React Hook Form, Quando clicar em Entrar, Então salva sessão no AuthContext, anexa Bearer token no Axios e navega para o início do sistema.",
+        "Dado credenciais inválidas (HTTP 401), Quando a API responder com Problema RFC 7807, Então exibe Alert/Snackbar claro sem recarregar a página."
+      ],
+      "checklistTecnico": [
+        "Criar página LoginPage com Card centralizado MUI (tema claro corporativo), campos e-mail/senha com botão mostrar/ocultar senha",
+        "Validar campos obrigatórios e formato de e-mail com React Hook Form",
+        "Integrar com AuthContext e redirecionar usuário já logado para fora de /login"
+      ]
+    },
+    {
+      "code": "SAAS-01",
+      "title": "[SAAS-01] Implementar API de cadastro e gestão de Empresa (tenant) com gerente inicial pelo SUPER_ADMIN",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:saas", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-27"],
+      "rns": ["RN-02", "RN-03", "RN-14"],
+      "story": "Como SUPER_ADMIN, quero cadastrar novas assistências técnicas (Empresa) já criando seu primeiro usuário GERENTE em uma transação, para fazer o onboarding de novos clientes SaaS.",
+      "criteriosAceitacao": [
+        "Dado um SUPER_ADMIN autenticado, Quando enviar POST /v1/empresas com dados da empresa, validade da assinatura e dados do gerente inicial, Então empresa e gerente são criados atomicamente retornando HTTP 201.",
+        "Dado um GERENTE, TECNICO ou ATENDENTE, Quando tentar acessar /v1/empresas, Então recebe HTTP 403.",
+        "Dado CNPJ duplicado, Quando tentar cadastrar empresa, Então a API retorna HTTP 400 com mensagem amigável."
+      ],
+      "checklistTecnico": [
+        "Criar migration adicionando constraint única de CNPJ e campos opcionais de endereço/logo se necessário",
+        "Criar CadastroEmpresaService (@Transactional), EmpresaController e DTOs",
+        "Escrever testes unitários e de integração (tela correspondente em FRONT-05)"
+      ]
+    },
+    {
+      "code": "CLI-01",
+      "title": "[CLI-01] Implementar CRUD paginado e busca de Cliente isolado por empresa",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:clientes", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-08"],
+      "rns": ["RN-01", "RN-14"],
+      "story": "Como ATENDENTE ou GERENTE, quero cadastrar, editar, inativar e pesquisar clientes por nome, telefone ou CPF/CNPJ, para agilizar a abertura de Ordens de Serviço.",
+      "criteriosAceitacao": [
+        "Dado um ATENDENTE da Empresa A, Quando cadastrar um Cliente, Então o registro é salvo automaticamente com empresa_id da Empresa A.",
+        "Dado busca por termo parcial em nome, telefone ou documento, Quando chamar GET /v1/clientes?termo=..., Então retorna página filtrada apenas com clientes da empresa autenticada.",
+        "Dado um Cliente que possui OS vinculada, Quando tentar excluir fisicamente, Então a API retorna HTTP 409 (EntidadeEmUsoException) orientando a inativação lógica."
+      ],
+      "checklistTecnico": [
+        "Criar migration Flyway tabela cliente (com empresa_id + índice + endereço embutido + ativo)",
+        "Criar entidade Cliente, ClienteRepository, ClienteSpecification e CadastroClienteService",
+        "Criar ClienteController com @CheckSecurity, DTOs e endpoints PUT/DELETE /ativo",
+        "Criar testes unitários e de integração incluindo isolamento multi-tenant"
+      ]
+    },
+    {
+      "code": "CLI-02",
+      "title": "[CLI-02] Implementar CRUD de Aparelho vinculado ao Cliente e ao catálogo global de Celular",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:clientes", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-09", "RF-10"],
+      "rns": ["RN-01", "RN-12"],
+      "story": "Como ATENDENTE, quero cadastrar os aparelhos de um cliente vinculando opcionalmente a um modelo do catálogo de Celular, para manter o histórico completo por IMEI/número de série.",
+      "criteriosAceitacao": [
+        "Dado um Cliente da minha empresa, Quando enviar POST /v1/clientes/{clienteId}/aparelhos com IMEI, cor e celularId do catálogo (ou modelo livre), Então o aparelho é criado retornando HTTP 201.",
+        "Dado um clienteId pertencente a outra empresa, Quando tentar cadastrar ou listar aparelhos, Então a API retorna HTTP 404/403.",
+        "Dado um IMEI já cadastrado na mesma empresa, Quando tentar duplicar, Então a API alerta com HTTP 400 (NegocioException)."
+      ],
+      "checklistTecnico": [
+        "Criar migration Flyway tabela aparelho (cliente_id, empresa_id, celular_id nullable, nm_modelo_livre, nm_imei, nm_cor, tx_observacao + índices)",
+        "Criar entidade Aparelho, AparelhoRepository, CadastroAparelhoService e AparelhoController",
+        "Restringir escrita do catálogo Celular ao SUPER_ADMIN mantendo leitura para todos os perfis autenticados",
+        "Criar testes de persistência e validação"
+      ]
+    },
+    {
+      "code": "CLI-03",
+      "title": "[CLI-03] Criar telas React + MUI de Clientes, Aparelhos e autocomplete do catálogo de Celulares",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:clientes", "epic:frontend", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-08", "RF-09", "RF-10"],
+      "rns": ["RN-01", "RN-12"],
+      "story": "Como ATENDENTE, quero gerenciar clientes e seus aparelhos em telas React + Material UI com autocomplete do catálogo de celulares, para agilizar o cadastro no balcão.",
+      "criteriosAceitacao": [
+        "Dado a tela de Clientes, Quando digitar nome, telefone ou CPF na barra de busca, Então a tabela paginada MUI atualiza com debounce trazendo apenas clientes da empresa.",
+        "Dado o modal de Aparelho do cliente, Quando pesquisar fabricante/modelo no Autocomplete MUI, Então sugere modelos do catálogo de Celular e permite digitar modelo manual se não existir."
+      ],
+      "checklistTecnico": [
+        "Criar clienteService.js e aparelhoService.js usando Axios",
+        "Criar ClientesPage (Table/TablePagination MUI, busca com debounce, Dialog criar/editar com React Hook Form)",
+        "Criar seção/modal de Aparelhos vinculados com Autocomplete do catálogo de Celular"
+      ]
+    },
+    {
+      "code": "OS-01",
+      "title": "[OS-01] Modelar OrdemServico (UUID v7, @Version, Auditoria JPA, StatusOrdemServico, Checklist e Histórico) + Flyway",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:os", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-11", "RF-13"],
+      "rns": ["RN-04", "RN-05", "RN-06", "RN-07", "RN-10"],
+      "story": "Como desenvolvedor, quero modelar um agregado rico para OrdemServico com UUID v7 ordenado, controle de concorrência otimista (@Version), auditoria JPA, máquina de estados e histórico imutável, garantindo consistência de domínio e rastreabilidade completa.",
+      "criteriosAceitacao": [
+        "Dado uma OrdemServico em ABERTA, Quando tentar transicionar diretamente para ENTREGUE, Então o domínio lança NegocioException (HTTP 422).",
+        "Dado edição simultânea da mesma OS por dois usuários, Quando o segundo salvar com versão desatualizada, Então o Hibernate dispara OptimisticLockingFailure (HTTP 409).",
+        "Dado uma nova OrdemServico criada, Quando persistir, Então gera codigo UUID v7 via IdGenerator, popula campos de auditoria UTC e calcula total em BigDecimal (HALF_UP)."
+      ],
+      "checklistTecnico": [
+        "Criar IdGenerator com UUID v7 (timeBasedEpochRandomGenerator)",
+        "Criar enum rico StatusOrdemServico + entidades OrdemServico (@Version, AuditingEntityListener, setStatus privado), ItemOrdemServico (orphanRemoval), ChecklistEntrada (@Embeddable) e HistoricoOrdemServico",
+        "Criar migration Flyway em português com FKs e índices explícitos (empresa_id, cliente_id, codigo unique, status)",
+        "Criar OrdemServicoTestDataBuilder e testes unitários exaustivos da máquina de estados e cálculos"
+      ]
+    },
+    {
+      "code": "OS-02",
+      "title": "[OS-02] Implementar EmissaoOrdemServicoService e OrdemServicoQueryService (CQRS leve sem N+1 / @EntityGraph)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:os", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-11", "RF-12"],
+      "rns": ["RN-01", "RN-05", "RN-10"],
+      "story": "Como ATENDENTE, quero abrir Ordens de Serviço e consultar a fila com filtros avançados em alta performance via CQRS leve (OrdemServicoQueryService com projeções DTO sem N+1).",
+      "criteriosAceitacao": [
+        "Dado Cliente e Aparelho da minha empresa, Quando enviar POST /v1/ordens-servico, Então nasce em ABERTA com nº sequencial da loja, UUID v7, histórico inicial e HTTP 201 + header Location.",
+        "Dado filtros por status, clienteId, tecnicoId e período em GET /v1/ordens-servico, Então retorna Page de OrdemServicoResumoModel apenas da empresa autenticada sem N+1 nem paginação em memória."
+      ],
+      "checklistTecnico": [
+        "Separar EmissaoOrdemServicoService (escrita @Transactional) de OrdemServicoQueryService (leitura @Transactional(readOnly = true) com @EntityGraph / projeções DTO — sem JOIN FETCH de coleção com Pageable)",
+        "Criar OrdemServicoFiltro (domain.filter) e OrdemServicoController com @PageableDefault + PageableTranslator",
+        "Escrever testes *IT com Testcontainers PostgreSQL 17 validando filtros, paginação e isolamento multi-tenant"
+      ]
+    },
+    {
+      "code": "OS-03",
+      "title": "[OS-03] Implementar diagnóstico, orçamento e endpoints de transição de status + cálculo de garantia",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:os", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-13", "RF-14"],
+      "rns": ["RN-04", "RN-06", "RN-07", "RN-10"],
+      "story": "Como TECNICO ou ATENDENTE, quero registrar laudo técnico, itens de orçamento e avançar o status da OS por endpoints idempotentes, para controlar o ciclo completo até a entrega com garantia.",
+      "criteriosAceitacao": [
+        "Dado uma OS em EM_ANALISE, Quando o TECNICO registrar laudo, itens/mão de obra e chamar PUT /v1/ordens-servico/{codigo}/orcamento, Então o status muda para AGUARDANDO_APROVACAO, recalcula o valor total e grava HistoricoOrdemServico (HTTP 204).",
+        "Dado uma OS em PRONTA, Quando o ATENDENTE chamar PUT /v1/ordens-servico/{codigo}/entrega, Então status muda para ENTREGUE, registra dataEntrega (UTC) e calcula dataFimGarantia (padrão 90 dias).",
+        "Dado uma OS em REPROVADA ou SEM_REPARO, Quando entregue ao cliente, Então muda para ENTREGUE sem gerar dataFimGarantia."
+      ],
+      "checklistTecnico": [
+        "Criar FluxoOrdemServicoService (@Transactional) com métodos iniciarAnalise, enviarOrcamento, aprovar, reprovar, iniciarReparo, aguardarPeca, finalizarReparo, entregar e cancelar",
+        "Criar FluxoOrdemServicoController com sub-recursos PUT retornando 204 No Content e @CheckSecurity por papel",
+        "Escrever testes unitários e de integração cobrindo transições válidas, inválidas (400) e permissões (403)"
+      ]
+    },
+    {
+      "code": "OS-04",
+      "title": "[OS-04] Gerar PDF da Ordem de Serviço (comprovante de entrada e termo de garantia com QR Code)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:os", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-15"],
+      "rns": ["RN-05", "RN-07", "RN-13"],
+      "story": "Como ATENDENTE, quero imprimir/baixar o PDF da Ordem de Serviço com dados da loja, checklist, orçamento, termo de garantia e QR Code de acompanhamento, para entregar um comprovante profissional ao cliente.",
+      "criteriosAceitacao": [
+        "Dado uma OS da minha empresa, Quando chamar GET /v1/ordens-servico/{codigo}/pdf com Accept application/pdf, Então retorna HTTP 200 com PDF válido contendo cabeçalho da Empresa, cliente, aparelho, checklist, itens, total e QR Code do link público.",
+        "Dado uma OS no status ENTREGUE com reparo concluído, Quando gerar o PDF, Então exibe claramente a data limite da garantia."
+      ],
+      "checklistTecnico": [
+        "Criar porta OrdemServicoReportService em domain.service e implementação em infrastructure.service.report (OpenPDF/Jasper/Flying Saucer)",
+        "Gerar QR Code apontando para URL pública configurável (/acompanhar/{codigo})",
+        "Testar resposta HTTP application/pdf e cabeçalho Content-Disposition"
+      ]
+    },
+    {
+      "code": "OS-05",
+      "title": "[OS-05] Integrar camada de serviços Axios de OS e download de PDF no React",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:os", "epic:frontend", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-11", "RF-12", "RF-13", "RF-14", "RF-15"],
+      "rns": ["RN-04", "RN-10"],
+      "story": "Como desenvolvedor frontend, quero centralizar todas as chamadas Axios de Ordens de Serviço (CRUD, filtros, transições de status e download Blob de PDF) e utilitários de status/cores MUI, para reutilizar nas telas FRONT-07, FRONT-08 e FRONT-09.",
+      "criteriosAceitacao": [
+        "Dado uma chamada de transição de status ou abertura de OS via ordemServicoService.js, Quando a API responder com sucesso ou Problema RFC 7807, Então retorna os dados formatados ou dispara feedback padronizado.",
+        "Dado o clique em Baixar PDF, Quando chamar baixarPdf(codigo) com responseType blob, Então abre/baixa o arquivo PDF da OS corretamente no navegador."
+      ],
+      "checklistTecnico": [
+        "Criar ordemServicoService.js (listar, buscarPorCodigo, abrir, atualizarOrcamento, transicionarStatus, baixarPdf)",
+        "Criar mapa de metadados de StatusOrdemServico (rótulo PT-BR, cor Chip MUI, ações permitidas por status/papel)",
+        "Criar formatadores de moeda BRL e datas UTC -> fuso local"
+      ]
+    },
+    {
+      "code": "PORTAL-01",
+      "title": "[PORTAL-01] Expor endpoint público de acompanhamento da OS por código UUID (LGPD)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:portal", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-17"],
+      "rns": ["RN-05", "RN-13"],
+      "story": "Como Cliente Final, quero consultar o status da minha OS usando apenas o link/código UUID sem precisar criar conta, para saber quando posso retirar meu aparelho.",
+      "criteriosAceitacao": [
+        "Dado um codigo UUID válido, Quando chamar GET /v1/public/ordens-servico/{codigo} sem token JWT, Então retorna HTTP 200 com nome fantasia da loja, modelo do aparelho, status, histórico resumido, orçamento e garantia.",
+        "Dado a resposta pública, Quando inspecionar o JSON, Então NÃO contém CPF, endereço, telefone do cliente nem senha de desbloqueio do aparelho.",
+        "Dado um UUID inexistente, Quando consultar a rota pública, Então retorna HTTP 404."
+      ],
+      "checklistTecnico": [
+        "Liberar /v1/public/ordens-servico/** no ResourceServerConfig",
+        "Criar DTO dedicado OrdemServicoPublicaModel garantindo zero vazamento de dados pessoais (LGPD)",
+        "Escrever testes de integração validando ausência de campos sensíveis no JSON"
+      ]
+    },
+    {
+      "code": "PORTAL-02",
+      "title": "[PORTAL-02] Expor endpoints públicos de aprovação e reprovação online do orçamento da OS",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:portal", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-17", "RF-18"],
+      "rns": ["RN-04", "RN-10", "RN-13"],
+      "story": "Como Cliente Final, quero aprovar ou reprovar meu orçamento online pelo link público da OS, para agilizar o início do reparo sem depender de ligação.",
+      "criteriosAceitacao": [
+        "Dado uma OS em AGUARDANDO_APROVACAO, Quando chamar POST /v1/public/ordens-servico/{codigo}/aprovacao, Então muda status para APROVADA e registra IP/timestamp no HistoricoOrdemServico (HTTP 204).",
+        "Dado uma OS que não esteja em AGUARDANDO_APROVACAO, Quando tentar aprovar/reprovar pelo link público, Então a API retorna HTTP 400 (NegocioException)."
+      ],
+      "checklistTecnico": [
+        "Criar endpoints públicos /aprovacao e /reprovacao com proteção contra reenvio duplicado",
+        "Escrever testes de integração validando máquina de estados e registro de IP (tela React correspondente em FRONT-10)"
+      ]
+    },
+    {
+      "code": "PORTAL-03",
+      "title": "[PORTAL-03] Implementar notificações por e-mail via Domain Events (@TransactionalEventListener)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:portal", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-19"],
+      "rns": ["RN-10", "RN-13"],
+      "story": "Como ATENDENTE, quero que o cliente seja avisado automaticamente por e-mail quando o orçamento sair ou o aparelho ficar pronto, para reduzir ligações de cobrança de status.",
+      "criteriosAceitacao": [
+        "Dado uma OS transicionada para AGUARDANDO_APROVACAO ou PRONTA com cliente contendo e-mail, Quando a transação fizer commit, Então um @TransactionalEventListener dispara o e-mail (adapter Fake em dev, SMTP em prod).",
+        "Dado um rollback na transação de atualização da OS, Quando a operação falhar, Então nenhum e-mail é enviado."
+      ],
+      "checklistTecnico": [
+        "Estender AbstractAggregateRoot em OrdemServico e criar eventos OrdemServicoOrcadaEvent e OrdemServicoProntaEvent",
+        "Criar porta EnvioEmailService + EmailConfig/EmailProperties com adapters Fake, Sandbox e SMTP",
+        "Criar template HTML limpo com link /acompanhar/{codigo} (botão WhatsApp no React em FRONT-10)"
+      ]
+    },
+    {
+      "code": "EST-01",
+      "title": "[EST-01] Implementar CRUD de Peças (@Version + auditoria), alerta de estoque mínimo e MovimentacaoEstoque",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:estoque", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-20", "RF-21"],
+      "rns": ["RN-01", "RN-06", "RN-08", "RN-14"],
+      "story": "Como GERENTE, quero cadastrar peças/insumos com controle de concorrência otimista (@Version), auditoria JPA e movimentações auditáveis, para evitar divergência de saldo e falta de peças críticas.",
+      "criteriosAceitacao": [
+        "Dado uma Peca com estoqueAtual <= estoqueMinimo, Quando listar com filtro estoqueBaixo=true via PecaQueryService, Então aparece sinalizada como crítica.",
+        "Dado movimentação de SAIDA acima do saldo disponível, Quando tentar registrar, Então bloqueia com HTTP 422 impedindo saldo negativo.",
+        "Dado duas movimentações simultâneas na mesma peça, Quando colidirem, Então @Version/lock protege contra perda de atualização (HTTP 409)."
+      ],
+      "checklistTecnico": [
+        "Criar migration Flyway para peca (com version, empresa_id, índices, BigDecimal NUMERIC(12,2)) e movimentacao_estoque",
+        "Separar CadastroPecaService (escrita) de PecaQueryService (leitura)",
+        "Escrever testes *IT com Testcontainers cobrindo saldo negativo e concorrência"
+      ]
+    },
+    {
+      "code": "EST-02",
+      "title": "[EST-02] Integrar peças do estoque na OrdemServico com baixa/estorno atômicos e proteção de concorrência",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:estoque", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-22"],
+      "rns": ["RN-06", "RN-08"],
+      "story": "Como TECNICO, quero vincular peças do estoque na OS com baixa e estorno atômicos protegidos por lock (@Version ou PESSIMISTIC_WRITE com timeout), para garantir integridade do inventário.",
+      "criteriosAceitacao": [
+        "Dado Peca com 3 unidades, Quando adicionar 2 na OS, Então saldo passa para 1 e gera MovimentacaoEstoque SAIDA_OS na mesma transação.",
+        "Dado cancelamento/remoção antes da entrega, Quando executar, Então estorna 2 unidades automaticamente (ESTORNO_OS).",
+        "Dado estoque insuficiente, Quando tentar vincular, Então retorna HTTP 422 sem alterar saldo nem OS."
+      ],
+      "checklistTecnico": [
+        "Vincular peca_id opcional em ItemOrdemServico (migration Flyway com FK + índice)",
+        "Usar @Lock(LockModeType.PESSIMISTIC_WRITE) com timeout ou @Version na baixa concorrente",
+        "Adicionar testes *IT cobrindo baixa, estorno no cancelamento e estoque insuficiente"
+      ]
+    },
+    {
+      "code": "EST-03",
+      "title": "[EST-03] Integrar seletor de peças do estoque e saldo disponível no orçamento da OS (React + MUI)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:estoque", "epic:frontend", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-20", "RF-21", "RF-22"],
+      "rns": ["RN-08"],
+      "story": "Como TECNICO, quero pesquisar e selecionar peças do estoque dentro do orçamento da OS já visualizando o saldo disponível e preço unitário, para evitar erro de estoque e agilizar o orçamento.",
+      "criteriosAceitacao": [
+        "Dado o editor de itens da OS, Quando selecionar uma peça no Autocomplete MUI, Então preenche automaticamente o preço unitário e exibe o saldo atual em estoque.",
+        "Dado quantidade solicitada maior que o saldo disponível, Quando tentar adicionar, Então o formulário React Hook Form bloqueia e exibe aviso imediato."
+      ],
+      "checklistTecnico": [
+        "Criar componente SeletorPecaEstoque reutilizável em MUI",
+        "Integrar no editor de itens da OS (telas completas de Estoque em FRONT-11)"
+      ]
+    },
+    {
+      "code": "FIN-01",
+      "title": "[FIN-01] Implementar FormaPagamento, LancamentoFinanceiro e receita automática na entrega da OS",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:financeiro", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-23", "RF-24"],
+      "rns": ["RN-01", "RN-06", "RN-09"],
+      "story": "Como GERENTE ou ATENDENTE, quero cadastrar formas de pagamento, gerenciar contas a pagar/receber e gerar a receita automaticamente ao entregar uma OS paga.",
+      "criteriosAceitacao": [
+        "Dado uma OS em PRONTA com valor total R$ 350,00, Quando registrar entrega informando formaPagamentoId (ex.: Pix), Então cria automaticamente um LancamentoFinanceiro RECEITA PAGO de R$ 350,00 vinculado à OS.",
+        "Dado contas a pagar (ex.: aluguel, fornecedor de telas), Quando o GERENTE lançar e dar baixa, Então entra no fluxo de caixa da empresa autenticada."
+      ],
+      "checklistTecnico": [
+        "Criar migrations Flyway para forma_pagamento e lancamento_financeiro (empresa_id, ordem_servico_id nullable, tipo, status, valor NUMERIC(12,2), datas UTC)",
+        "Criar entidades, repositórios, serviços e controllers com @CheckSecurity",
+        "Integrar geração de lançamento na entrega da OS (ou listener/serviço transacional)"
+      ]
+    },
+    {
+      "code": "FIN-02",
+      "title": "[FIN-02] Implementar consultas agregadas de Dashboard e Fluxo de Caixa (Criteria / Projeções)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:financeiro", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-24", "RF-26"],
+      "rns": ["RN-01", "RN-06", "RN-11"],
+      "story": "Como GERENTE, quero consultar indicadores consolidados (OS por status, OS atrasadas, faturamento no período, ticket médio e estoque crítico) em uma API rápida.",
+      "criteriosAceitacao": [
+        "Dado um período (dataInicio, dataFim e timeOffset), Quando o GERENTE consultar GET /v1/dashboard/resumo e /v1/financeiro/fluxo-caixa, Então retorna KPIs calculados apenas para a empresa autenticada em BigDecimal.",
+        "Dado um ATENDENTE sem permissão financeira gerencial, Quando tentar acessar relatórios gerenciais, Então recebe HTTP 403."
+      ],
+      "checklistTecnico": [
+        "Criar porta DashboardQueryService em domain.service e implementação Criteria/JPQL em infrastructure.service.query com agregações performáticas",
+        "Criar projeções record para KPIs e série temporal diária respeitando timeOffset",
+        "Escrever testes de integração validando somatórios e isolamento entre empresas"
+      ]
+    },
+    {
+      "code": "FIN-03",
+      "title": "[FIN-03] Criar serviços Axios e componentes de gráficos financeiros para o Dashboard React + MUI",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:financeiro", "epic:frontend", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-23", "RF-24", "RF-26"],
+      "rns": ["RN-06", "RN-09"],
+      "story": "Como GERENTE, quero visualizar gráficos limpos de faturamento x despesas e evolução diária no Dashboard com filtro de período, para acompanhar a saúde financeira da assistência.",
+      "criteriosAceitacao": [
+        "Dado o filtro de período (7 dias, mês atual, personalizado), Quando alterar a data, Então atualiza os gráficos de receita/despesa e distribuição de OS por status.",
+        "Dado um período sem lançamentos, Quando carregar o gráfico, Então exibe estado vazio amigável em vez de quebrar."
+      ],
+      "checklistTecnico": [
+        "Criar financeiroService.js e dashboardService.js com Axios",
+        "Criar componentes de gráfico compatíveis com tema claro MUI (Recharts ou MUI X Charts) para usar em FRONT-12 e FRONT-13"
+      ]
+    },
+    {
+      "code": "SAAS-02",
+      "title": "[SAAS-02] Implementar gestão/renovação de assinatura, bloqueio automático por vencimento e banner de alerta no React",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:saas", "release:v1", "camada:fullstack", "prioridade:media"],
+      "rfs": ["RF-28"],
+      "rns": ["RN-02"],
+      "story": "Como SUPER_ADMIN, quero renovar ou suspender assinaturas das empresas com histórico, e que lojas próximas do vencimento vejam aviso claro no topo do sistema.",
+      "criteriosAceitacao": [
+        "Dado uma Empresa com validade expirada, Quando o SUPER_ADMIN renovar por +30 dias via PUT /v1/empresas/{id}/assinatura/renovacao, Então statusAssinatura fica true, validade é atualizada e a loja volta a operar normalmente.",
+        "Dado uma Empresa com validade faltando <= 7 dias, Quando o GERENTE acessar o sistema React, Então um Alert/Banner MUI de aviso de vencimento aparece no topo do layout."
+      ],
+      "checklistTecnico": [
+        "Criar tabela historico_assinatura (Flyway) e endpoints de suspensão/renovação no EmpresaController",
+        "Expor status/validade no endpoint /v1/auth/me e exibir banner preventivo no Layout Shell React"
+      ]
+    },
+    {
+      "code": "OS-06",
+      "title": "[OS-06] Implementar upload de fotos na OS com AWS S3 Pre-Signed URLs, LocalStack e HealthIndicator",
+      "milestone": "V2 - SaaS, Comissões e Escala",
+      "status": "Backlog",
+      "labels": ["epic:os", "release:v2", "camada:backend", "prioridade:baixa"],
+      "rfs": ["RF-16"],
+      "rns": ["RN-01", "RN-10"],
+      "story": "Como ATENDENTE ou TECNICO, quero anexar fotos do aparelho na OS usando Pre-Signed URLs no S3 (upload direto para object storage), evitando trafegar binários pesados pela memória da API.",
+      "criteriosAceitacao": [
+        "Dado solicitação de upload para JPG/PNG até 5MB, Quando chamar POST /v1/ordens-servico/{codigo}/fotos/upload-url, Então retorna URL pré-assinada S3 (ou LocalStack em dev) com validade curta e salva referência após confirmação.",
+        "Dado formato inválido ou tamanho acima do limite, Quando validar via @FileSize/@FileContentType, Então retorna HTTP 400 ProblemDetail."
+      ],
+      "checklistTecnico": [
+        "Criar porta StorageProvider + StorageProviderAwsS3Impl (Spring Cloud AWS S3 Pre-Signed URLs) + StorageProviderAwsS3Properties",
+        "Criar StorageProviderAwsS3HealthIndicator integrado ao Spring Boot Actuator",
+        "Configurar bucket automático no LocalStack via docker-compose.tools.yml (galeria React em FRONT-14)"
+      ]
+    },
+    {
+      "code": "FIN-04",
+      "title": "[FIN-04] Implementar API de cálculo, relatório e fechamento de comissões de técnicos",
+      "milestone": "V2 - SaaS, Comissões e Escala",
+      "status": "Backlog",
+      "labels": ["epic:financeiro", "release:v2", "camada:backend", "prioridade:baixa"],
+      "rfs": ["RF-25"],
+      "rns": ["RN-06", "RN-09"],
+      "story": "Como GERENTE, quero calcular automaticamente a comissão de cada técnico sobre as OS concluídas no período e registrar o pagamento do repasse.",
+      "criteriosAceitacao": [
+        "Dado um TECNICO com percentual de comissão configurado (ex.: 20% sobre mão de obra), Quando concluir e entregar OS no período, Então o relatório calcula exatamente o valor devido em BigDecimal.",
+        "Dado um TECNICO autenticado, Quando consultar suas comissões, Então visualiza apenas os próprios valores (nunca os de outros técnicos)."
+      ],
+      "checklistTecnico": [
+        "Criar migration adicionando percentual_comissao em usuario e tabela comissao_tecnico",
+        "Gerar comissão na entrega da OS e permitir fechamento/pagamento gerando despesa em LancamentoFinanceiro (tela React em FRONT-14)"
+      ]
+    },
+    {
+      "code": "SAAS-03",
+      "title": "[SAAS-03] Implementar API de onboarding self-service (trial 14 dias) e métricas globais SaaS",
+      "milestone": "V2 - SaaS, Comissões e Escala",
+      "status": "Backlog",
+      "labels": ["epic:saas", "release:v2", "camada:backend", "prioridade:baixa"],
+      "rfs": ["RF-29"],
+      "rns": ["RN-02", "RN-03"],
+      "story": "Como dono de assistência técnica, quero me cadastrar sozinho no site com 14 dias grátis de teste, e como SUPER_ADMIN quero acompanhar empresas ativas, em trial e vencendo.",
+      "criteriosAceitacao": [
+        "Dado um novo visitante na tela de cadastro público, Quando enviar POST /v1/public/onboarding com empresa, CNPJ, nome, e-mail e senha, Então cria Empresa com validade = hoje + 14 dias e usuário GERENTE.",
+        "Dado o SUPER_ADMIN no painel SaaS, Quando acessar /v1/saas/metricas, Então visualiza total de empresas ativas, vencendo em 7 dias e suspensas."
+      ],
+      "checklistTecnico": [
+        "Criar endpoint público POST /v1/public/onboarding com validação rigorosa e rate limiting",
+        "Criar query de métricas SaaS para SUPER_ADMIN (telas React em FRONT-14)"
+      ]
+    },
+    {
+      "code": "FRONT-01",
+      "title": "[FRONT-01] Setup do projeto React (Vite + JS) + Material UI (tema claro corporativo) + React Router",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:frontend", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-07"],
+      "rns": ["RN-11"],
+      "story": "Como desenvolvedor, quero criar a base do frontend React com Vite (JavaScript), tema claro corporativo minimalista no Material UI e estrutura modular de pastas, para desenvolver todas as telas com padrão visual consistente.",
+      "criteriosAceitacao": [
+        "Dado o projeto inicializado em atlas-os-frontend-react (ou substituindo atlas-os-frontend), Quando rodar npm run dev e npm run build, Então compila sem erros.",
+        "Dado o ThemeProvider configurado em src/theme/theme.js, Quando renderizar qualquer página, Então aplica paleta corporativa clara, tipografia limpa (Inter/Roboto), bordas sutis e tradução ptBR nos componentes MUI."
+      ],
+      "checklistTecnico": [
+        "Inicializar projeto Vite + React (template react, JavaScript)",
+        "Instalar @mui/material, @mui/icons-material, @emotion/react, @emotion/styled, react-router-dom, axios e react-hook-form",
+        "Criar estrutura src/{pages,components,contexts,services,routes,hooks,theme,utils} e .env.example (VITE_API_URL)"
+      ]
+    },
+    {
+      "code": "FRONT-02",
+      "title": "[FRONT-02] Configurar Axios, interceptors JWT/refresh, AuthContext e Snackbar global de erros RFC 7807",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:frontend", "epic:auth", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-07"],
+      "rns": ["RN-01", "RN-02"],
+      "story": "Como usuário, quero que minhas requisições enviem o token automaticamente e que erros vindos da API apareçam em notificações claras, para nunca ver telas travadas ou mensagens técnicas cruas.",
+      "criteriosAceitacao": [
+        "Dado um usuário autenticado no AuthContext, Quando qualquer service chamar a instância api (Axios), Então o header Authorization: Bearer <token> é anexado automaticamente.",
+        "Dado uma resposta 400/403/404/409/500 no padrão Problema RFC 7807, Quando o interceptor capturar o erro, Então exibe userMessage no NotificationContext (Snackbar MUI).",
+        "Dado HTTP 401 por accessToken expirado, Quando existir refreshToken válido, Então renova o token e reexecuta a requisição original; se falhar, faz logout limpo."
+      ],
+      "checklistTecnico": [
+        "Criar src/services/api.js com baseURL de VITE_API_URL e interceptors request/response",
+        "Criar AuthContext.jsx (login, logout, usuario, empresa, hasRole) e NotificationContext.jsx (Snackbar + Alert MUI)",
+        "Tratar fila de requisições simultâneas durante refresh de token"
+      ]
+    },
+    {
+      "code": "FRONT-03",
+      "title": "[FRONT-03] Criar Layout Shell corporativo MUI (Sidebar por papel, AppBar, Rotas Protegidas e 403/404)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:auth", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-07"],
+      "rns": ["RN-01"],
+      "story": "Como usuário logado, quero navegar por um menu lateral limpo que mostra apenas os módulos permitidos ao meu papel (Super Admin, Gerente, Técnico ou Atendente), para trabalhar rápido sem distrações.",
+      "criteriosAceitacao": [
+        "Dado um TECNICO logado, Quando abrir o sistema, Então o menu exibe Ordens de Serviço e Consulta de Clientes/Estoque, ocultando Gestão de Usuários, Empresas e Financeiro.",
+        "Dado um ATENDENTE tentando digitar diretamente a URL /usuarios ou /empresas, Quando o RotaProtegida validar o papel, Então exibe tela 403 Acesso Negado amigável."
+      ],
+      "checklistTecnico": [
+        "Criar LayoutPrincipal.jsx com Drawer fixo/recolhível, AppBar corporativa (nome da empresa, avatar/menu do usuário, botão Sair) e Outlet",
+        "Criar RotaProtegida.jsx aceitando lista de perfis permitidos",
+        "Criar páginas AcessoNegadoPage.jsx (403) e NaoEncontradaPage.jsx (404)"
+      ]
+    },
+    {
+      "code": "FRONT-04",
+      "title": "[FRONT-04] Criar tela de Gestão de Usuários da Empresa e modal Alterar Minha Senha (React + MUI)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:auth", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-06"],
+      "rns": ["RN-01", "RN-03"],
+      "story": "Como GERENTE, quero listar, criar, editar e ativar/inativar usuários da minha assistência numa tela MUI limpa, e como qualquer usuário quero trocar minha própria senha pelo menu do perfil.",
+      "criteriosAceitacao": [
+        "Dado o GERENTE na tela /usuarios, Quando criar um novo TECNICO pelo modal React Hook Form, Então o usuário aparece imediatamente na tabela com Chip do perfil.",
+        "Dado qualquer usuário logado, Quando abrir Alterar Senha no menu do topo e informar senha atual + nova senha + confirmação, Então atualiza a senha exibindo Snackbar de sucesso."
+      ],
+      "checklistTecnico": [
+        "Criar usuarioService.js",
+        "Criar UsuariosPage.jsx (Table MUI, busca, Dialog criar/editar, Switch ativar/inativar)",
+        "Criar ModalAlterarSenha.jsx reutilizável na AppBar"
+      ]
+    },
+    {
+      "code": "FRONT-05",
+      "title": "[FRONT-05] Criar tela de Gestão de Empresas SaaS para SUPER_ADMIN (React + MUI)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:saas", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-27"],
+      "rns": ["RN-02"],
+      "story": "Como SUPER_ADMIN, quero gerenciar todas as assistências técnicas cadastradas (status da assinatura, validade e cadastro com gerente inicial) em um painel administrativo limpo.",
+      "criteriosAceitacao": [
+        "Dado o SUPER_ADMIN em /empresas, Quando visualizar a tabela, Então cada empresa exibe Nome Fantasia, CNPJ formatado, validade da assinatura e Chip verde/vermelho de status.",
+        "Dado o modal Nova Empresa, Quando preencher dados da empresa + gerente inicial e salvar, Então cria ambos via API e atualiza a listagem."
+      ],
+      "checklistTecnico": [
+        "Criar empresaService.js",
+        "Criar EmpresasPage.jsx com filtros (ativa/vencida), máscaras de CNPJ/telefone e Dialog de onboarding"
+      ]
+    },
+    {
+      "code": "FRONT-06",
+      "title": "[FRONT-06] Criar tela do Catálogo Global de Celulares (consulta geral e CRUD SUPER_ADMIN)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:clientes", "release:mvp", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-10"],
+      "rns": ["RN-12"],
+      "story": "Como equipe da assistência, quero consultar especificações técnicas dos modelos de celulares (tela, bateria, conector, 5G) de forma rápida, e como SUPER_ADMIN quero manter esse catálogo atualizado.",
+      "criteriosAceitacao": [
+        "Dado qualquer usuário autenticado em /celulares, Quando filtrar por fabricante ou modelo, Então exibe listagem paginada consumindo a API existente de Celular.",
+        "Dado um usuário não-SUPER_ADMIN, Quando abrir /celulares, Então os botões de criar/editar/excluir ficam ocultos."
+      ],
+      "checklistTecnico": [
+        "Criar celularService.js integrado aos endpoints /v1/celulares já prontos no backend",
+        "Criar CelularesPage.jsx com tabela paginada MUI, modal de ficha técnica completa e formulário CRUD condicional para SUPER_ADMIN"
+      ]
+    },
+    {
+      "code": "FRONT-07",
+      "title": "[FRONT-07] Criar tela de Abertura de OS com Stepper MUI e Checklist de Entrada (React Hook Form)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:os", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-11"],
+      "rns": ["RN-10"],
+      "story": "Como ATENDENTE, quero abrir uma Ordem de Serviço guiado por etapas claras (Cliente -> Aparelho -> Defeito e Checklist de Entrada), para não esquecer nenhuma conferência obrigatória no balcão.",
+      "criteriosAceitacao": [
+        "Dado a tela /ordens-servico/nova, Quando selecionar cliente (com atalho para cadastrar novo), escolher aparelho, marcar itens do checklist e informar defeito, Então cria a OS e redireciona para o detalhe com botão de imprimir comprovante.",
+        "Dado campos obrigatórios vazios, Quando tentar avançar etapa, Então React Hook Form destaca os campos pendentes."
+      ],
+      "checklistTecnico": [
+        "Criar NovaOrdemServicoPage.jsx usando Stepper MUI + React Hook Form",
+        "Criar componente ChecklistEntradaForm.jsx (switches/checkboxes para tela, liga/desliga, botões, câmera, chip/SD, acessórios e observações)",
+        "Permitir abrir modal rápido de Novo Cliente / Novo Aparelho sem perder o preenchimento"
+      ]
+    },
+    {
+      "code": "FRONT-08",
+      "title": "[FRONT-08] Criar tela de Fila e Quadro Kanban de Bancada das Ordens de Serviço (React + MUI)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:os", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-12"],
+      "rns": ["RN-04"],
+      "story": "Como GERENTE, TECNICO ou ATENDENTE, quero alternar entre visão de Lista paginada e Quadro Kanban de Bancada por status, com filtros por técnico, status, período e busca por nº da OS/IMEI.",
+      "criteriosAceitacao": [
+        "Dado a tela /ordens-servico, Quando filtrar por status ou técnico, Então atualiza os cards/linhas destacando OS próximas ou fora do prazo de entrega.",
+        "Dado a visão Quadro de Bancada, Quando clicar em um card de OS, Então navega para /ordens-servico/:codigo."
+      ],
+      "checklistTecnico": [
+        "Criar OrdensServicoPage.jsx com ToggleButtonGroup (Lista / Bancada Kanban) e barra de filtros",
+        "Criar componente CardOrdemServico.jsx (nº OS, cliente, aparelho, Chip de status/prioridade, previsão)"
+      ]
+    },
+    {
+      "code": "FRONT-09",
+      "title": "[FRONT-09] Criar tela de Detalhe da OS (Timeline, Laudo/Orçamento, Ações de Status e PDF)",
+      "milestone": "MVP - Base e OS",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:os", "release:mvp", "camada:frontend", "prioridade:alta"],
+      "rfs": ["RF-13", "RF-14", "RF-15"],
+      "rns": ["RN-04", "RN-06", "RN-07", "RN-10"],
+      "story": "Como equipe da assistência, quero ver todos os dados da OS em uma tela organizada em abas/blocos (Resumo, Checklist, Orçamento/Laudo e Histórico), avançar status com confirmação e imprimir o PDF.",
+      "criteriosAceitacao": [
+        "Dado uma OS aberta em /ordens-servico/:codigo, Quando o TECNICO preencher laudo, adicionar itens/mão de obra/desconto e enviar orçamento, Então o total recalcula na hora e o status muda para AGUARDANDO_APROVACAO.",
+        "Dado a barra de ações no topo, Quando o usuário estiver logado com papel específico, Então exibe apenas os botões de transição permitidos pela máquina de estados e pelo seu papel.",
+        "Dado o clique em Imprimir / Baixar PDF, Então baixa o PDF oficial da OS com termo de garantia e QR Code."
+      ],
+      "checklistTecnico": [
+        "Criar DetalheOrdemServicoPage.jsx com cabeçalho de ações, resumo do cliente/aparelho, checklist, editor de orçamento e timeline de HistoricoOrdemServico",
+        "Criar modal de confirmação para transições críticas (Cancelar, Sem Reparo, Entregar com dias de garantia)"
+      ]
+    },
+    {
+      "code": "FRONT-10",
+      "title": "[FRONT-10] Criar Página Pública da OS (/acompanhar/:codigo) mobile-first + botão WhatsApp interno",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:portal", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-17", "RF-18", "RF-19"],
+      "rns": ["RN-05", "RN-13"],
+      "story": "Como Cliente Final, quero abrir o link público da minha OS no celular, acompanhar cada etapa visualmente e aprovar ou reprovar o orçamento com 1 clique; e como ATENDENTE quero enviar esse link direto no WhatsApp.",
+      "criteriosAceitacao": [
+        "Dado um cliente acessando /acompanhar/:codigo sem estar logado, Quando a página carregar, Então exibe nome da assistência, modelo do aparelho, Stepper de status, linha do tempo, orçamento e validade da garantia.",
+        "Dado OS em AGUARDANDO_APROVACAO, Quando o cliente clicar em Aprovar Orçamento e confirmar no modal, Então chama a API pública e atualiza a tela imediatamente para APROVADA.",
+        "Dado o ATENDENTE na tela DetalheOrdemServicoPage, Quando clicar em Enviar via WhatsApp, Então abre wa.me com mensagem pronta contendo número da OS e link público."
+      ],
+      "checklistTecnico": [
+        "Criar AcompanharOrdemPublicaPage.jsx fora do LayoutPrincipal/RotaProtegida, otimizada para celular",
+        "Adicionar utilitário gerarLinkWhatsApp.js e botão de compartilhamento no DetalheOrdemServicoPage"
+      ]
+    },
+    {
+      "code": "FRONT-11",
+      "title": "[FRONT-11] Criar telas de Estoque de Peças e Histórico de Movimentações (React + MUI)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:estoque", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-20", "RF-21"],
+      "rns": ["RN-06", "RN-08"],
+      "story": "Como GERENTE, quero cadastrar peças, visualizar alertas de estoque mínimo e lançar entradas/saídas/ajustes com histórico auditável, para manter o inventário da loja sob controle.",
+      "criteriosAceitacao": [
+        "Dado a tela /estoque, Quando ativar o filtro Somente Estoque Baixo, Então lista apenas peças com saldo <= mínimo destacadas com Chip de alerta.",
+        "Dado o modal Nova Movimentação, Quando registrar uma ENTRADA de fornecedor, Então o saldo na tabela e o extrato de movimentações atualizam na hora."
+      ],
+      "checklistTecnico": [
+        "Criar pecaService.js",
+        "Criar EstoquePage.jsx (tabela paginada MUI, filtro estoque crítico, Dialog cadastro/edição de peça, Dialog movimentação e gaveta/modal de histórico)"
+      ]
+    },
+    {
+      "code": "FRONT-12",
+      "title": "[FRONT-12] Criar telas de Financeiro: Formas de Pagamento, Contas a Pagar/Receber e Fluxo de Caixa (React + MUI)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:financeiro", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-23", "RF-24"],
+      "rns": ["RN-06", "RN-09"],
+      "story": "Como GERENTE, quero gerenciar formas de pagamento, lançar despesas/receitas, dar baixa em títulos e conferir o saldo do fluxo de caixa por período.",
+      "criteriosAceitacao": [
+        "Dado a tela /financeiro, Quando filtrar por período, tipo (Receita/Despesa) e status (Pendente/Pago), Então atualiza os cards de total de receitas, despesas e saldo líquido no topo.",
+        "Dado um lançamento PENDENTE, Quando clicar em Dar Baixa informando forma de pagamento, Então muda status para PAGO e recalcula o saldo."
+      ],
+      "checklistTecnico": [
+        "Criar FinanceiroPage.jsx com abas Lançamentos / Fluxo de Caixa e Formas de Pagamento",
+        "Integrar seleção de FormaPagamento no modal de Entrega da OS em FRONT-09"
+      ]
+    },
+    {
+      "code": "FRONT-13",
+      "title": "[FRONT-13] Criar Dashboard Gerencial corporativo MUI (KPIs, Gráficos, OS Atrasadas e Estoque Crítico)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "epic:financeiro", "release:v1", "camada:frontend", "prioridade:media"],
+      "rfs": ["RF-26"],
+      "rns": ["RN-01", "RN-02"],
+      "story": "Como GERENTE, quero abrir o Atlas OS e ver imediatamente os números do dia/mês (OS abertas, prontas, atrasadas, faturamento, ticket médio e peças em falta) em um painel limpo e objetivo.",
+      "criteriosAceitacao": [
+        "Dado o GERENTE acessando /dashboard, Quando os dados carregarem, Então exibe cards de KPI, gráficos de faturamento/status (de FIN-03), tabela curta de OS atrasadas e lista de peças em estoque crítico com link direto.",
+        "Dado empresa com assinatura vencendo em <= 7 dias, Quando carregar o Dashboard, Então exibe banner discreto no topo com a data de vencimento."
+      ],
+      "checklistTecnico": [
+        "Criar DashboardPage.jsx usando Grid MUI e Skeletons de carregamento",
+        "Criar visão simplificada de início para TECNICO (minhas OS em andamento) e ATENDENTE (OS prontas para entrega)"
+      ]
+    },
+    {
+      "code": "FRONT-14",
+      "title": "[FRONT-14] Criar telas V2: Upload/Galeria de Fotos na OS, Comissões, Cadastro Trial 14 dias e Painel SaaS",
+      "milestone": "V2 - SaaS, Comissões e Escala",
+      "status": "Backlog",
+      "labels": ["epic:frontend", "release:v2", "camada:frontend", "prioridade:baixa"],
+      "rfs": ["RF-16", "RF-25", "RF-29"],
+      "rns": ["RN-02", "RN-09", "RN-10"],
+      "story": "Como equipe da assistência e SUPER_ADMIN, quero contar com as telas avançadas da V2 (fotos na OS via Pre-Signed URL, extrato/pagamento de comissões, cadastro self-service com trial de 14 dias e métricas globais SaaS).",
+      "criteriosAceitacao": [
+        "Dado o detalhe da OS, Quando enviar imagens JPG/PNG até 5MB, Então faz upload direto via Pre-Signed URL e exibe preview em galeria com opção de ampliar e remover.",
+        "Dado um visitante acessando /cadastro-trial, Quando preencher empresa e dados do gerente, Então cria a conta trial de 14 dias e redireciona para o login com confirmação.",
+        "Dado o GERENTE em /comissoes e o SUPER_ADMIN em /saas/metricas, Quando filtrar o período, Então exibem os relatórios e ações correspondentes."
+      ],
+      "checklistTecnico": [
+        "Criar componente GaleriaFotosOs.jsx com upload direto via Pre-Signed URL e validação de tamanho/tipo",
+        "Criar ComissoesPage.jsx, CadastroTrialPage.jsx (pública) e PainelSaasPage.jsx (SUPER_ADMIN)"
+      ]
+    },
+    {
+      "code": "INFRA-01",
+      "title": "[INFRA-01] Configurar Docker Hardened (Alpine non-root), Docker Compose modular (Postgres 17 + LocalStack) e Actuator Readiness",
+      "milestone": "MVP - Base e OS",
+      "status": "Ready",
+      "labels": ["epic:infra", "release:mvp", "camada:backend", "prioridade:alta"],
+      "rfs": ["RF-30"],
+      "rns": ["RN-11"],
+      "story": "Como desenvolvedor/DevOps, quero subir o banco PostgreSQL 17, LocalStack e o backend Atlas OS via Docker Compose modular com Dockerfile endurecido (non-root + Healthcheck) e Actuator probes, padronizando o ambiente local e a observabilidade de containers.",
+      "criteriosAceitacao": [
+        "Dado docker compose up, Quando subir o ambiente local, Então PostgreSQL 17 passa no healthcheck pg_isready e a API inicia conectada com profile docker.",
+        "Dado a imagem Docker gerada pelo Dockerfile, Quando inspecionar usuário e saúde, Então roda como usuário non-root (spring), aplica -XX:MaxRAMPercentage=75.0 e responde UP em /actuator/health/readiness."
+      ],
+      "checklistTecnico": [
+        "Adicionar spring-boot-starter-actuator e configurar management.endpoint.health.probes.enabled=true + grupo readiness (db,readinessState)",
+        "Criar Dockerfile baseado em eclipse-temurin:21-jre-alpine com adduser spring, HEALTHCHECK e docker-entrypoint.sh",
+        "Criar docker-compose.tools.yml (postgres:17-alpine healthcheck + volume + localstack) e docker-compose.yml / docker-compose.services.yml (include + service_healthy + limits de memória)"
+      ]
+    },
+    {
+      "code": "INFRA-02",
+      "title": "[INFRA-02] Evoluir CI/CD DevSecOps no GitHub Actions (Testcontainers, JaCoCo, Sonar, Trivy e Semantic Release)",
+      "milestone": "V1 - Portal, Estoque e Financeiro",
+      "status": "Backlog",
+      "labels": ["epic:infra", "release:v1", "camada:backend", "prioridade:media"],
+      "rfs": ["RF-31"],
+      "rns": ["RN-03"],
+      "story": "Como equipe de engenharia, quero um pipeline CI/CD DevSecOps que execute testes com Testcontainers, meça cobertura JaCoCo, valide Quality Gate e faça varredura de vulnerabilidades Trivy antes de publicar imagens, garantindo qualidade e segurança contínuas.",
+      "criteriosAceitacao": [
+        "Dado um Pull Request para main, Quando o workflow rodar, Então executa mvn verify (*Test + *IT), gera relatório JaCoCo e valida Quality Gate.",
+        "Dado o build da imagem Docker no pipeline, Quando o Trivy escanear, Então falha o pipeline se encontrar vulnerabilidades CRITICAL ou HIGH e publica trivy-report.json como artefato."
+      ],
+      "checklistTecnico": [
+        "Configurar jacoco-maven-plugin no pom.xml",
+        "Atualizar .github/workflows/backend.yml adicionando job de build Docker + Trivy scan (CRITICAL,HIGH) + upload de relatórios",
+        "Configurar Semantic Release (.releaserc) para versionamento automático baseado em Conventional Commits"
+      ]
+    },
+    {
+      "code": "INFRA-03",
+      "title": "[INFRA-03] Preparar Deploy em Produção Cloud (Kubernetes/Helm com 3 Probes, checksum rollout, HPA, Secrets e Logback JSON)",
+      "milestone": "V2 - SaaS, Comissões e Escala",
+      "status": "Backlog",
+      "labels": ["epic:infra", "release:v2", "camada:backend", "prioridade:baixa"],
+      "rfs": ["RF-32"],
+      "rns": ["RN-11"],
+      "story": "Como plataforma SaaS pronta para escala, quero empacotar o deploy do Atlas OS em Helm Chart / manifests Kubernetes com 3 probes, rollout automático de configs, HPA, Secrets externalizados e logs estruturados, preparando a aplicação para produção em nuvem.",
+      "criteriosAceitacao": [
+        "Dado o Helm Chart do atlas-os-backend, Quando rodar helm template / helm lint, Então gera Deployment válido com startupProbe (150s), livenessProbe, readinessProbe, checksum/config, checksum/secret e requests.memory == limits.memory.",
+        "Dado o profile production, Quando a aplicação gerar logs, Então emite logs estruturados em stdout via logback-spring.xml (zero arquivos locais efêmeros)."
+      ],
+      "checklistTecnico": [
+        "Criar k8s/helm/atlas-os-backend/ (Chart.yaml, values.yaml, deployment, service, hpa, ingress, configmap, secret)",
+        "Configurar JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=75.0, 3 probes e annotations sha256sum checksum/config e checksum/secret",
+        "Criar logback-spring.xml estruturado para containers e documentar variáveis de ambiente de produção"
+      ]
+    }
+  ]
+}
