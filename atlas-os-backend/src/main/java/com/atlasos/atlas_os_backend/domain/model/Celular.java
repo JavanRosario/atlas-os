@@ -1,17 +1,24 @@
 package com.atlasos.atlas_os_backend.domain.model;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.time.LocalDate; // OBRIGATÓRIO para a nova data
+import java.time.LocalDate;
 
 @Entity
-@Data
 @Table(name = "tb_dados_celular")
+@Getter
+@Setter
+@NoArgsConstructor
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Celular {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @EqualsAndHashCode.Include
     @Column(name = "cd_celular")
     private Long id;
 
