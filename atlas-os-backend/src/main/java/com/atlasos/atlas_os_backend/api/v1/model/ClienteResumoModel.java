@@ -9,6 +9,7 @@ public record ClienteResumoModel(
         String telefone,
         String email,
         String observacoes,
+        EnderecoClienteModel endereco,
         OffsetDateTime criadoEm
 ) {
     @Override

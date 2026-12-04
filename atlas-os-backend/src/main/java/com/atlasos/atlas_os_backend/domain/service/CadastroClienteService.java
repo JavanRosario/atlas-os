@@ -1,12 +1,13 @@
 package com.atlasos.atlas_os_backend.domain.service;
 
 import com.atlasos.atlas_os_backend.core.security.SecurityChecks;
+import com.atlasos.atlas_os_backend.domain.exception.ClienteNaoEncontradoException;
+import com.atlasos.atlas_os_backend.domain.exception.EmpresaNaoEncontradaException;
 import com.atlasos.atlas_os_backend.domain.exception.NegocioException;
 import com.atlasos.atlas_os_backend.domain.model.Cliente;
-import com.atlasos.atlas_os_backend.domain.exception.ClienteNaoEncontradoException;
-import com.atlasos.atlas_os_backend.domain.repository.ClienteRepository;
 import com.atlasos.atlas_os_backend.domain.model.Empresa;
-import com.atlasos.atlas_os_backend.domain.exception.EmpresaNaoEncontradaException;
+import com.atlasos.atlas_os_backend.domain.model.EnderecoCliente;
+import com.atlasos.atlas_os_backend.domain.repository.ClienteRepository;
 import com.atlasos.atlas_os_backend.domain.repository.EmpresaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +47,18 @@ public class CadastroClienteService {
 
     @Transactional
     public Cliente cadastrar(String nome, String cpfCnpjBruto, String telefone, String email, String observacoes) {
+        return cadastrar(nome, cpfCnpjBruto, telefone, email, observacoes, null);
+    }
+
+    @Transactional
+    public Cliente cadastrar(
+            String nome,
+            String cpfCnpjBruto,
+            String telefone,
+            String email,
+            String observacoes,
+            EnderecoCliente enderecoBruto
+    ) {
         Long empresaId = exigirEmpresa();
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new EmpresaNaoEncontradaException(empresaId));
@@ -59,7 +72,8 @@ public class CadastroClienteService {
         cliente.setCpfCnpj(cpfCnpj);
         cliente.setTelefone(telefone.strip());
         cliente.setEmail(normalizarEmailOpcional(email));
-        cliente.setObservacoes(observacoes != null && !observacoes.isBlank() ? observacoes.strip() : null);
+        cliente.setObservacoes(normalizarTextoOpcional(observacoes));
+        cliente.setEndereco(normalizarEndereco(enderecoBruto));
 
         Cliente salvo = clienteRepository.save(cliente);
         log.info("Cliente cadastrado: clienteId={} empresaId={}", salvo.getId(), empresaId);
@@ -68,6 +82,19 @@ public class CadastroClienteService {
 
     @Transactional
     public Cliente atualizar(Long clienteId, String nome, String cpfCnpjBruto, String telefone, String email, String observacoes) {
+        return atualizar(clienteId, nome, cpfCnpjBruto, telefone, email, observacoes, null);
+    }
+
+    @Transactional
+    public Cliente atualizar(
+            Long clienteId,
+            String nome,
+            String cpfCnpjBruto,
+            String telefone,
+            String email,
+            String observacoes,
+            EnderecoCliente enderecoBruto
+    ) {
         Long empresaId = exigirEmpresa();
         Cliente cliente = buscarOuFalhar(clienteId);
 
@@ -78,11 +105,55 @@ public class CadastroClienteService {
         cliente.setCpfCnpj(cpfCnpj);
         cliente.setTelefone(telefone.strip());
         cliente.setEmail(normalizarEmailOpcional(email));
-        cliente.setObservacoes(observacoes != null && !observacoes.isBlank() ? observacoes.strip() : null);
+        cliente.setObservacoes(normalizarTextoOpcional(observacoes));
+        cliente.setEndereco(normalizarEndereco(enderecoBruto));
 
         Cliente atualizado = clienteRepository.save(cliente);
         log.info("Cliente atualizado: clienteId={} empresaId={}", atualizado.getId(), empresaId);
         return atualizado;
+    }
+
+    private EnderecoCliente normalizarEndereco(EnderecoCliente endereco) {
+        if (endereco == null || endereco.estaVazio()) {
+            return null;
+        }
+        String cepNormalizado = normalizarCepOpcional(endereco.getCep());
+        String ufNormalizada = normalizarUfOpcional(endereco.getUf());
+        return new EnderecoCliente(
+                cepNormalizado,
+                normalizarTextoOpcional(endereco.getLogradouro()),
+                normalizarTextoOpcional(endereco.getNumero()),
+                normalizarTextoOpcional(endereco.getComplemento()),
+                normalizarTextoOpcional(endereco.getBairro()),
+                normalizarTextoOpcional(endereco.getCidade()),
+                ufNormalizada
+        );
+    }
+
+    private String normalizarCepOpcional(String cep) {
+        if (cep == null || cep.isBlank()) {
+            return null;
+        }
+        String digitos = cep.replaceAll("\\D", "");
+        if (digitos.length() != 8) {
+            throw new NegocioException("CEP deve conter exatamente 8 dígitos numéricos.");
+        }
+        return digitos;
+    }
+
+    private String normalizarUfOpcional(String uf) {
+        if (uf == null || uf.isBlank()) {
+            return null;
+        }
+        String limpo = uf.strip().toUpperCase(Locale.ROOT);
+        if (!limpo.matches("^[A-Z]{2}$")) {
+            throw new NegocioException("UF deve conter exatamente 2 letras.");
+        }
+        return limpo;
+    }
+
+    private String normalizarTextoOpcional(String valor) {
+        return valor != null && !valor.isBlank() ? valor.strip() : null;
     }
 
     private void validarDuplicidadeCpfCnpj(Long empresaId, String cpfCnpj, Long clienteIdAtual) {

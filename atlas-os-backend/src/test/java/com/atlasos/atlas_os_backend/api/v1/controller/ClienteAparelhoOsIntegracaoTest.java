@@ -246,6 +246,131 @@ class ClienteAparelhoOsIntegracaoTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("CLI-06: deve cadastrar/atualizar cliente com endereço normalizado, aceitar endereço em branco, validar 400/401 e isolar cross-tenant")
+    void deveGerenciarEnderecoClienteComValidacaoEIsolamentoMultiTenant() throws Exception {
+        // Sem autenticacao -> 401
+        mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "nome": "Anonimo", "telefone": "(11) 99999-0000" }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // Validacao 400 para CEP e UF invalidos
+        mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Joao Teste",
+                                  "telefone": "(11) 98888-1111",
+                                  "endereco": {
+                                    "cep": "01310-10",
+                                    "uf": "S1"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields['endereco.cep']").exists())
+                .andExpect(jsonPath("$.fields['endereco.uf']").exists());
+
+        // Cadastro com endereco completo (CEP com hifen e UF minuscula) -> normalizado
+        MvcResult criadoRes = mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Joao Endereco",
+                                  "telefone": "(11) 98888-1111",
+                                  "endereco": {
+                                    "cep": "01310-100",
+                                    "logradouro": "Avenida Paulista",
+                                    "numero": "1578",
+                                    "complemento": "Sala 42",
+                                    "bairro": "Bela Vista",
+                                    "cidade": "São Paulo",
+                                    "uf": "sp"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endereco.cep").value("01310100"))
+                .andExpect(jsonPath("$.endereco.uf").value("SP"))
+                .andReturn();
+
+        long clienteId = objectMapper.readTree(criadoRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // Isolamento multi-tenant no PUT com endereco: Empresa B nao pode atualizar cliente da Empresa A
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId)
+                        .with(jwtEmpresa(empresaB.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Alterado Cross Tenant",
+                                  "telefone": "(21) 97777-0000",
+                                  "endereco": {
+                                    "cep": "20040-002",
+                                    "logradouro": "Avenida Rio Branco",
+                                    "uf": "rj"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isNotFound());
+
+        var clienteIntacto = clienteRepository.findByIdAndEmpresaId(clienteId, empresaA.getId()).orElseThrow();
+        assertThat(clienteIntacto.getNome()).isEqualTo("Joao Endereco");
+        assertThat(clienteIntacto.getEndereco()).isNotNull();
+        assertThat(clienteIntacto.getEndereco().getCep()).isEqualTo("01310100");
+        assertThat(clienteIntacto.getEndereco().getUf()).isEqualTo("SP");
+
+        // Atualizacao na propria empresa com novo endereco completo
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Joao Atualizado",
+                                  "telefone": "(11) 98888-1111",
+                                  "endereco": {
+                                    "cep": "30130-000",
+                                    "logradouro": "Avenida Afonso Pena",
+                                    "numero": "100",
+                                    "bairro": "Centro",
+                                    "cidade": "Belo Horizonte",
+                                    "uf": "mg"
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endereco.cep").value("30130000"))
+                .andExpect(jsonPath("$.endereco.uf").value("MG"));
+
+        // Atualizacao com endereco todo em branco resulta em endereco == null sem erro
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Joao Sem Endereco",
+                                  "telefone": "(11) 98888-1111",
+                                  "endereco": {
+                                    "cep": "",
+                                    "logradouro": "   ",
+                                    "numero": "",
+                                    "complemento": null,
+                                    "bairro": "",
+                                    "cidade": " ",
+                                    "uf": ""
+                                  }
+                                }
+                                """))
+                .andExpect(status().isOk());
+
+        var clienteSemEndereco = clienteRepository.findByIdAndEmpresaId(clienteId, empresaA.getId()).orElseThrow();
+        assertThat(clienteSemEndereco.getEndereco()).isNull();
+    }
+
     private JwtRequestPostProcessor jwtEmpresa(Long empresaId) {
         return jwt()
                 .jwt(b -> b.subject("10")

@@ -54,7 +54,13 @@ public class ClienteController implements ClienteControllerOpenApi {
     @PostMapping
     public ResponseEntity<ClienteResumoModel> cadastrar(@Valid @RequestBody ClienteInput input) {
         Cliente salvo = cadastroClienteService.cadastrar(
-                input.nome(), input.cpfCnpj(), input.telefone(), input.email(), input.observacoes());
+                input.nome(),
+                input.cpfCnpj(),
+                input.telefone(),
+                input.email(),
+                input.observacoes(),
+                input.endereco() != null ? input.endereco().paraDominio() : null
+        );
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(salvo.getId())
@@ -69,7 +75,14 @@ public class ClienteController implements ClienteControllerOpenApi {
             @Valid @RequestBody ClienteInput input
     ) {
         Cliente atualizado = cadastroClienteService.atualizar(
-                clienteId, input.nome(), input.cpfCnpj(), input.telefone(), input.email(), input.observacoes());
+                clienteId,
+                input.nome(),
+                input.cpfCnpj(),
+                input.telefone(),
+                input.email(),
+                input.observacoes(),
+                input.endereco() != null ? input.endereco().paraDominio() : null
+        );
         return clienteMapper.paraResumoModel(atualizado);
     }
 }
