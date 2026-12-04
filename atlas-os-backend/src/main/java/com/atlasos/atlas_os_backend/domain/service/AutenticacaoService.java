@@ -11,6 +11,7 @@ import com.atlasos.atlas_os_backend.core.security.JwtProperties;
 import com.atlasos.atlas_os_backend.core.security.JwtTokenService;
 import com.atlasos.atlas_os_backend.core.security.VerificationTokenHasher;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,6 +24,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AutenticacaoService {
@@ -43,8 +45,12 @@ public class AutenticacaoService {
             Authentication autenticacao = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(emailNormalizado, senha));
             Usuario usuario = (Usuario) autenticacao.getPrincipal();
+            log.info("Autenticação concluída: usuarioId={} perfil={} empresaId={}",
+                    usuario.getId(), usuario.getPerfil(),
+                    usuario.getEmpresa() != null ? usuario.getEmpresa().getId() : null);
             return emitirTokens(usuario);
         } catch (AuthenticationException ex) {
+            log.warn("Tentativa de autenticação falhou por credenciais inválidas.");
             throw new CredenciaisInvalidasException();
         }
     }
@@ -54,6 +60,7 @@ public class AutenticacaoService {
         Long usuarioId = jwtTokenService.validarRefreshTokenEExtrairUsuarioId(refreshToken);
         Usuario usuario = usuarioRepository.buscarComEmpresaPorId(usuarioId)
                 .orElseThrow(TokenInvalidoException::refreshInvalido);
+        log.info("Refresh token renovado: usuarioId={}", usuario.getId());
         return emitirTokens(usuario);
     }
 

@@ -5,6 +5,7 @@ import com.atlasos.atlas_os_backend.domain.model.OrdemServico;
 import com.atlasos.atlas_os_backend.domain.exception.OrdemServicoNaoEncontradaException;
 import com.atlasos.atlas_os_backend.domain.repository.OrdemServicoRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class FluxoOrdemServicoService {
@@ -27,6 +29,7 @@ public class FluxoOrdemServicoService {
     public OrdemServico iniciarAnalise(Long ordemServicoId) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.iniciarAnalise(responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} empresaId={}", os.getId(), os.getStatus(), securityChecks.getEmpresaId());
         return os;
     }
 
@@ -39,6 +42,8 @@ public class FluxoOrdemServicoService {
     ) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.aguardarAprovacao(laudoTecnico, valorMaoDeObra, valorDesconto, responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} valorTotal={} empresaId={}",
+                os.getId(), os.getStatus(), os.getValorTotal(), securityChecks.getEmpresaId());
         return os;
     }
 
@@ -46,6 +51,7 @@ public class FluxoOrdemServicoService {
     public OrdemServico aprovar(Long ordemServicoId) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.aprovar(responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} empresaId={}", os.getId(), os.getStatus(), securityChecks.getEmpresaId());
         return os;
     }
 
@@ -53,6 +59,7 @@ public class FluxoOrdemServicoService {
     public OrdemServico iniciarReparo(Long ordemServicoId) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.iniciarReparo(responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} empresaId={}", os.getId(), os.getStatus(), securityChecks.getEmpresaId());
         return os;
     }
 
@@ -60,6 +67,8 @@ public class FluxoOrdemServicoService {
     public OrdemServico concluir(Long ordemServicoId, Integer garantiaDias) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.concluir(garantiaDias, responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} garantiaDias={} empresaId={}",
+                os.getId(), os.getStatus(), garantiaDias, securityChecks.getEmpresaId());
         return os;
     }
 
@@ -67,6 +76,7 @@ public class FluxoOrdemServicoService {
     public OrdemServico entregar(Long ordemServicoId) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.entregar(responsavelAtual(), agoraUtc());
+        log.info("OS transição: osId={} status={} empresaId={}", os.getId(), os.getStatus(), securityChecks.getEmpresaId());
         return os;
     }
 
@@ -74,6 +84,7 @@ public class FluxoOrdemServicoService {
     public OrdemServico cancelar(Long ordemServicoId, String motivo) {
         OrdemServico os = buscarDaEmpresaOuFalhar(ordemServicoId);
         os.cancelar(motivo, responsavelAtual(), agoraUtc());
+        log.warn("OS cancelada: osId={} empresaId={}", os.getId(), securityChecks.getEmpresaId());
         return os;
     }
 

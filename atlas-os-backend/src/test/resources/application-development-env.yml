@@ -3,6 +3,8 @@ spring:
     locations: classpath:db/migration
 
 atlas:
+  logging:
+    dir: target/test-logs
   security:
     jwt:
       issuer: atlas-os-api-test

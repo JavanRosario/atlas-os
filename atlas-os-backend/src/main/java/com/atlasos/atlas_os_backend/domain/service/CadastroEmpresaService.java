@@ -8,6 +8,7 @@ import com.atlasos.atlas_os_backend.domain.model.PerfilUsuario;
 import com.atlasos.atlas_os_backend.domain.model.Usuario;
 import com.atlasos.atlas_os_backend.domain.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CadastroEmpresaService {
@@ -71,6 +73,7 @@ public class CadastroEmpresaService {
         gerente.setPerfil(PerfilUsuario.GERENTE);
         gerente.setEmpresa(empresaSalva);
         Usuario gerenteSalvo = usuarioRepository.save(gerente);
+        log.info("Onboarding SaaS concluído: empresaId={} gerenteId={}", empresaSalva.getId(), gerenteSalvo.getId());
 
         return new ResultadoOnboardingEmpresa(empresaSalva, gerenteSalvo);
     }

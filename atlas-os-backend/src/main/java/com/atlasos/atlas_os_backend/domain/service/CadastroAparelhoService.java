@@ -12,12 +12,14 @@ import com.atlasos.atlas_os_backend.domain.model.Cliente;
 import com.atlasos.atlas_os_backend.domain.exception.ClienteNaoEncontradoException;
 import com.atlasos.atlas_os_backend.domain.repository.ClienteRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CadastroAparelhoService {
@@ -72,7 +74,9 @@ public class CadastroAparelhoService {
         aparelho.setCor(limparOpcional(cor));
         aparelho.setObservacoes(limparOpcional(observacoes));
 
-        return aparelhoRepository.save(aparelho);
+        Aparelho atualizado = aparelhoRepository.save(aparelho);
+        log.info("Aparelho atualizado: aparelhoId={} catalogoId={}", atualizado.getId(), celularId);
+        return atualizado;
     }
 
     @Transactional
@@ -97,7 +101,9 @@ public class CadastroAparelhoService {
         aparelho.setCor(limparOpcional(cor));
         aparelho.setObservacoes(limparOpcional(observacoes));
 
-        return aparelhoRepository.save(aparelho);
+        Aparelho atualizado = aparelhoRepository.save(aparelho);
+        log.info("Aparelho atualizado: aparelhoId={} catalogoId={}", atualizado.getId(), celularId);
+        return atualizado;
     }
 
     private Celular resolverCelularCatalogo(Long celularId) {

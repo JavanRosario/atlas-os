@@ -24,6 +24,7 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ import java.util.Locale;
  * Gerador de PDF leve e de alta performance (OpenPDF + ZXing QR Code) para
  * Comprovante de Entrada e Termo de Garantia da Ordem de Serviço.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class GeradorPdfOrdemServicoService {
@@ -97,6 +99,7 @@ public class GeradorPdfOrdemServicoService {
         }
         String urlRastreio = portalBaseUrl.replaceAll("/+$", "") + "/" + os.getCodigoPublico();
 
+        long inicioMs = System.currentTimeMillis();
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Document doc = new Document(PageSize.A4, 36, 36, 36, 36);
             PdfWriter.getInstance(doc, out);
@@ -217,7 +220,10 @@ public class GeradorPdfOrdemServicoService {
             doc.add(rodape);
 
             doc.close();
-            return out.toByteArray();
+            byte[] pdf = out.toByteArray();
+            log.info("PDF de OS gerado: osId={} tipo={} empresaId={} bytes={} duracaoMs={}",
+                    ordemServicoId, tipoFinal, empresaId, pdf.length, System.currentTimeMillis() - inicioMs);
+            return pdf;
         } catch (Exception ex) {
             throw new IllegalStateException("Falha ao gerar PDF da ordem de serviço #" + ordemServicoId, ex);
         }

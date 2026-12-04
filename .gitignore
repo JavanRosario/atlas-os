@@ -10,6 +10,7 @@
 
 # Java / Maven
 target/
+logs/
 *.class
 *.log
 *.jar

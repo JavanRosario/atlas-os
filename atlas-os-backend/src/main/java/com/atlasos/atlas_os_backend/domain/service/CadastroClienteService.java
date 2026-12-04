@@ -9,6 +9,7 @@ import com.atlasos.atlas_os_backend.domain.model.Empresa;
 import com.atlasos.atlas_os_backend.domain.exception.EmpresaNaoEncontradaException;
 import com.atlasos.atlas_os_backend.domain.repository.EmpresaRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CadastroClienteService {
@@ -59,7 +61,9 @@ public class CadastroClienteService {
         cliente.setEmail(normalizarEmailOpcional(email));
         cliente.setObservacoes(observacoes != null && !observacoes.isBlank() ? observacoes.strip() : null);
 
-        return clienteRepository.save(cliente);
+        Cliente salvo = clienteRepository.save(cliente);
+        log.info("Cliente cadastrado: clienteId={} empresaId={}", salvo.getId(), empresaId);
+        return salvo;
     }
 
     @Transactional
@@ -76,7 +80,9 @@ public class CadastroClienteService {
         cliente.setEmail(normalizarEmailOpcional(email));
         cliente.setObservacoes(observacoes != null && !observacoes.isBlank() ? observacoes.strip() : null);
 
-        return clienteRepository.save(cliente);
+        Cliente atualizado = clienteRepository.save(cliente);
+        log.info("Cliente atualizado: clienteId={} empresaId={}", atualizado.getId(), empresaId);
+        return atualizado;
     }
 
     private void validarDuplicidadeCpfCnpj(Long empresaId, String cpfCnpj, Long clienteIdAtual) {

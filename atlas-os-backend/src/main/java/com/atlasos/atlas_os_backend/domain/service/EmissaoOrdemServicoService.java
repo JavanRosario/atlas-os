@@ -15,6 +15,7 @@ import com.atlasos.atlas_os_backend.domain.model.Usuario;
 import com.atlasos.atlas_os_backend.domain.exception.UsuarioNaoEncontradoException;
 import com.atlasos.atlas_os_backend.domain.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmissaoOrdemServicoService {
@@ -80,7 +82,10 @@ public class EmissaoOrdemServicoService {
                 agoraUtc
         );
 
-        return ordemServicoRepository.save(os);
+        OrdemServico salva = ordemServicoRepository.save(os);
+        log.info("OS emitida: osId={} codigoPublico={} empresaId={} clienteId={} aparelhoId={}",
+                salva.getId(), salva.getCodigoPublico(), empresaId, clienteId, aparelhoId);
+        return salva;
     }
 
     private Long exigirEmpresa() {
