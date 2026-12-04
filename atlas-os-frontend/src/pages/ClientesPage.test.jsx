@@ -132,6 +132,6 @@ describe('ClientesPage e ModalAparelhosCliente (CLI-03)', () => {
     });
 
     expect(await screen.findByText('Apple iPhone 15 Pro')).toBeInTheDocument();
-    expect(screen.getByText('Catálogo')).toBeInTheDocument();
+    expect(screen.getAllByText('Catálogo').length).toBeGreaterThanOrEqual(1);
   });
 });

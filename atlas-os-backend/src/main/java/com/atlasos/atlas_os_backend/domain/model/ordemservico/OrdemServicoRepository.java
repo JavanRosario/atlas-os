@@ -19,6 +19,9 @@ public interface OrdemServicoRepository
     @EntityGraph(attributePaths = {"cliente", "aparelho", "tecnico", "historico"})
     Optional<OrdemServico> findByIdAndEmpresaId(Long id, Long empresaId);
 
+    @EntityGraph(attributePaths = {"empresa", "cliente", "aparelho"})
+    Optional<OrdemServico> findParaPdfByIdAndEmpresaId(Long id, Long empresaId);
+
     @EntityGraph(attributePaths = {"cliente", "aparelho", "tecnico", "historico"})
     Optional<OrdemServico> findByCodigoPublico(String codigoPublico);
 }

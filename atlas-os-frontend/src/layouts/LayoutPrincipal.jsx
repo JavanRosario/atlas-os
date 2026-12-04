@@ -21,6 +21,7 @@ import MenuOutlined from '@mui/icons-material/MenuOutlined';
 import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import BuildOutlined from '@mui/icons-material/BuildOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutline';
+import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import AttachMoneyOutlined from '@mui/icons-material/AttachMoneyOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
@@ -60,6 +61,14 @@ const ITENS_MENU = [
   },
   {
     grupo: 'Operação',
+    titulo: 'Catálogo',
+    rota: '/celulares',
+    icone: SmartphoneOutlined,
+    perfis: ['SUPER_ADMIN', 'GERENTE', 'TECNICO', 'ATENDENTE'],
+    disponivel: true,
+  },
+  {
+    grupo: 'Operação',
     titulo: 'Estoque',
     rota: '/estoque',
     icone: Inventory2Outlined,
@@ -88,7 +97,7 @@ const ITENS_MENU = [
     rota: '/empresas',
     icone: BusinessOutlined,
     perfis: ['SUPER_ADMIN'],
-    disponivel: false,
+    disponivel: true,
   },
 ];
 

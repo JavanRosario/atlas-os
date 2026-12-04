@@ -29,10 +29,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -170,6 +173,75 @@ class ClienteAparelhoOsIntegracaoTest {
                 .andExpect(jsonPath("$.content[0].nomeCliente").value("Maria Silva"));
 
         mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId)
+                        .with(jwtEmpresa(empresaB.getId())))
+                .andExpect(status().isNotFound());
+
+        // 5. Ciclo de vida OS-03: analise -> orcamento -> aprovacao -> reparo -> conclusao (garantia 90d) -> entrega
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/analise")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EM_ANALISE"));
+
+        // Empresa B nao pode transicionar OS da Empresa A (anti-BOLA)
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/aprovacao")
+                        .with(jwtEmpresa(empresaB.getId())))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/orcamento")
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "laudoTecnico": "Modulo frontal danificado, necessaria troca do display",
+                                  "valorMaoDeObra": 280.00,
+                                  "valorDesconto": 30.00
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AGUARDANDO_APROVACAO"))
+                .andExpect(jsonPath("$.valorTotal").value(250.0));
+
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/aprovacao")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APROVADA"));
+
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/reparo")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EM_REPARO"));
+
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/conclusao")
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "garantiaDias": 90 }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
+                .andExpect(jsonPath("$.garantiaDias").value(90))
+                .andExpect(jsonPath("$.garantiaAte").isNotEmpty());
+
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/entrega")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ENTREGUE"))
+                .andExpect(jsonPath("$.entregueEm").isNotEmpty());
+
+        // 6. OS-04: Geracao de PDF (OpenPDF + QR Code) e isolamento cross-tenant
+        byte[] pdfBytes = mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/pdf")
+                        .param("tipo", "GARANTIA")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        assertThat(pdfBytes.length).isGreaterThan(500);
+        assertThat(new String(pdfBytes, 0, 5)).isEqualTo("%PDF-");
+
+        mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/pdf")
                         .with(jwtEmpresa(empresaB.getId())))
                 .andExpect(status().isNotFound());
     }

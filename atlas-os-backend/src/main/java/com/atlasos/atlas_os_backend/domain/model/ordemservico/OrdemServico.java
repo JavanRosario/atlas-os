@@ -219,6 +219,14 @@ public class OrdemServico {
         return List.copyOf(historico);
     }
 
+    public OffsetDateTime calcularGarantiaAte() {
+        if (this.garantiaDias == null || this.garantiaDias <= 0) {
+            return null;
+        }
+        OffsetDateTime referencia = this.entregueEm != null ? this.entregueEm : this.concluidaEm;
+        return referencia != null ? referencia.plusDays(this.garantiaDias) : null;
+    }
+
     public void recalcularTotal() {
         BigDecimal bruto = normalizarValor(valorMaoDeObra).add(normalizarValor(valorPecas));
         BigDecimal desconto = normalizarValor(valorDesconto);

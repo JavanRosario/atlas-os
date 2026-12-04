@@ -3,7 +3,9 @@ import { CssBaseline, ThemeProvider } from '@mui/material';
 import { AuthProvider } from './contexts/AuthContext';
 import { LayoutPrincipal } from './layouts/LayoutPrincipal';
 import { AcessoNegadoPage } from './pages/AcessoNegadoPage';
+import { CelularesPage } from './pages/CelularesPage';
 import { ClientesPage } from './pages/ClientesPage';
+import { EmpresasPage } from './pages/EmpresasPage';
 import { InicioPage } from './pages/InicioPage';
 import { LoginPage } from './pages/LoginPage';
 import { NaoEncontradaPage } from './pages/NaoEncontradaPage';
@@ -24,6 +26,15 @@ export function AppRoutes() {
       >
         <Route path="/" element={<InicioPage />} />
         <Route path="/clientes" element={<ClientesPage />} />
+        <Route path="/celulares" element={<CelularesPage />} />
+        <Route
+          path="/empresas"
+          element={
+            <RotaProtegida perfisPermitidos={['SUPER_ADMIN']}>
+              <EmpresasPage />
+            </RotaProtegida>
+          }
+        />
         <Route
           path="/usuarios"
           element={
