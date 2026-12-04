@@ -8,6 +8,7 @@ import com.atlasos.atlas_os_backend.domain.exception.NegocioException;
 import com.atlasos.atlas_os_backend.domain.model.Cliente;
 import com.atlasos.atlas_os_backend.domain.model.EnderecoCliente;
 import com.atlasos.atlas_os_backend.domain.service.CadastroClienteService;
+import com.atlasos.atlas_os_backend.domain.service.ClientePerfil360QueryService;
 import com.atlasos.atlas_os_backend.utils.ClienteTestDataBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,12 +48,16 @@ class ClienteControllerTest {
     @Mock
     private CadastroClienteService cadastroClienteService;
 
+    @Mock
+    private ClientePerfil360QueryService clientePerfil360QueryService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void configurarMockMvc() {
         ClienteMapper clienteMapper = Mappers.getMapper(ClienteMapper.class);
-        ClienteController controller = new ClienteController(cadastroClienteService, clienteMapper);
+        ClienteController controller = new ClienteController(
+                cadastroClienteService, clientePerfil360QueryService, clienteMapper);
 
         this.mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new ApiExceptionHandler(new StaticMessageSource()))

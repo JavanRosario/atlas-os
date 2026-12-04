@@ -63,6 +63,12 @@ public class Cliente {
     @Embedded
     private EnderecoCliente endereco;
 
+    @Column(name = "nr_avaliacao_geral")
+    private Integer avaliacaoGeral;
+
+    @Column(name = "nm_observacao_avaliacao", length = 500)
+    private String observacaoAvaliacao;
+
     @CreatedDate
     @Column(name = "dt_criado_em", nullable = false, updatable = false)
     private OffsetDateTime criadoEm;

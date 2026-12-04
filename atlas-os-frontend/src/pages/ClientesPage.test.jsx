@@ -201,4 +201,70 @@ describe('ClientesPage e ModalAparelhosCliente (CLI-03)', () => {
     });
     expect(await screen.findByText('São Paulo/SP')).toBeInTheDocument();
   });
+
+  it('deve exibir botao WhatsApp direto, abrir Perfil 360 com historico de OS e salvar avaliacao interna (CLI-07)', async () => {
+    const user = userEvent.setup();
+    const clienteBase = {
+      id: 30,
+      nome: 'Marcos Oliveira',
+      cpfCnpj: '11122233344',
+      telefone: '(11) 98888-5555',
+      email: 'marcos@cliente.com',
+      avaliacaoGeral: 4,
+      observacaoAvaliacao: 'Bom cliente',
+    };
+    vi.spyOn(clienteService, 'listar').mockResolvedValueOnce({
+      content: [clienteBase],
+      totalElements: 1,
+      number: 0,
+      size: 10,
+    });
+    vi.spyOn(clienteService, 'buscarPerfil360').mockResolvedValueOnce({
+      cliente: clienteBase,
+      totalAparelhosCadastrados: 2,
+      totalOrdensServico: 3,
+      totalReparosConcluidos: 2,
+      valorTotalGasto: 750,
+      ordensServico: [
+        {
+          id: 101,
+          codigoPublico: 'uuid-101',
+          status: 'ENTREGUE',
+          descricaoAparelho: 'Apple iPhone 14',
+          valorTotal: 450,
+          criadoEm: '2026-12-01T14:00:00Z',
+        },
+      ],
+    });
+    const avaliarSpy = vi.spyOn(clienteService, 'atualizarAvaliacao').mockResolvedValueOnce({
+      ...clienteBase,
+      avaliacaoGeral: 5,
+      observacaoAvaliacao: 'Cliente recorrente excelente',
+    });
+
+    renderizarApp('/clientes', 'ATENDENTE');
+
+    expect(await screen.findByText('Marcos Oliveira')).toBeInTheDocument();
+    const linkWhatsApp = screen.getByRole('link', { name: /whatsapp de marcos oliveira/i });
+    expect(linkWhatsApp).toHaveAttribute('href', 'https://wa.me/5511988885555');
+
+    await user.click(screen.getByRole('button', { name: /perfil 360 de marcos oliveira/i }));
+
+    expect(await screen.findByText('OS #101')).toBeInTheDocument();
+    expect(screen.getByText('Apple iPhone 14')).toBeInTheDocument();
+    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+
+    const campoObs = screen.getByLabelText(/observação interna da assistência/i);
+    await user.clear(campoObs);
+    await user.type(campoObs, 'Cliente recorrente excelente');
+    await user.click(screen.getByRole('button', { name: /salvar avaliação/i }));
+
+    await waitFor(() => {
+      expect(avaliarSpy).toHaveBeenCalledWith(30, {
+        avaliacaoGeral: 4,
+        observacaoAvaliacao: 'Cliente recorrente excelente',
+      });
+    });
+    expect(await screen.findByText('Avaliação do cliente salva com sucesso!')).toBeInTheDocument();
+  });
 });

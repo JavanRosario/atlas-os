@@ -32,4 +32,14 @@ export const clienteService = {
     const { data } = await apiClient.put(`/api/v1/clientes/${clienteId}`, payload);
     return data;
   },
+
+  async buscarPerfil360(clienteId) {
+    const { data } = await apiClient.get(`/api/v1/clientes/${clienteId}/perfil-360`);
+    return data;
+  },
+
+  async atualizarAvaliacao(clienteId, payload) {
+    const { data } = await apiClient.put(`/api/v1/clientes/${clienteId}/avaliacao`, payload);
+    return data;
+  },
 };

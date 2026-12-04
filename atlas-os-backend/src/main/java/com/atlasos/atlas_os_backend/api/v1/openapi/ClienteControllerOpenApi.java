@@ -1,5 +1,7 @@
 package com.atlasos.atlas_os_backend.api.v1.openapi;
 
+import com.atlasos.atlas_os_backend.api.v1.model.ClientePerfil360Model;
+import com.atlasos.atlas_os_backend.api.v1.model.input.AvaliacaoClienteInput;
 import com.atlasos.atlas_os_backend.api.v1.model.input.ClienteInput;
 import com.atlasos.atlas_os_backend.api.v1.model.ClienteResumoModel;
 import com.atlasos.atlas_os_backend.core.springdoc.PageableParameter;
@@ -63,5 +65,35 @@ public interface ClienteControllerOpenApi {
             @Parameter(description = "ID do cliente", example = "1", required = true)
             Long clienteId,
             ClienteInput input
+    );
+
+    @Operation(
+            summary = "Consultar Perfil 360° do cliente",
+            description = "Retorna dados cadastrais, avaliação interna, indicadores de reparos/faturamento e histórico das últimas 50 Ordens de Serviço do cliente."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Perfil 360° retornado com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Não autenticado"),
+            @ApiResponse(responseCode = "404", description = "Cliente não encontrado na empresa")
+    })
+    ClientePerfil360Model buscarPerfil360(
+            @Parameter(description = "ID do cliente", example = "1", required = true)
+            Long clienteId
+    );
+
+    @Operation(
+            summary = "Atualizar avaliação geral interna do cliente",
+            description = "Registra ou limpa a nota (1 a 5 estrelas) e a observação interna da assistência técnica sobre o cliente."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Avaliação atualizada com sucesso"),
+            @ApiResponse(responseCode = "400", description = "Nota fora do intervalo 1..5 ou observação inválida"),
+            @ApiResponse(responseCode = "401", description = "Não autenticado"),
+            @ApiResponse(responseCode = "404", description = "Cliente não encontrado na empresa")
+    })
+    ClienteResumoModel atualizarAvaliacao(
+            @Parameter(description = "ID do cliente", example = "1", required = true)
+            Long clienteId,
+            AvaliacaoClienteInput input
     );
 }

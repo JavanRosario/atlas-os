@@ -371,6 +371,182 @@ class ClienteAparelhoOsIntegracaoTest {
         assertThat(clienteSemEndereco.getEndereco()).isNull();
     }
 
+    @Test
+    @DisplayName("CLI-07: deve retornar perfil 360 com indicadores reais, atualizar avaliação (200/400) e isolar cross-tenant (404)")
+    void deveConsultarPerfil360EAtualizarAvaliacaoComIsolamentoCrossTenant() throws Exception {
+        // Sem autenticacao -> 401 nos dois endpoints
+        mockMvc.perform(get(ApiBasePaths.CLIENTE_ROOT + "/1/perfil-360"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/1/avaliacao")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "avaliacaoGeral": 5 }
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // 1. Cadastrar cliente na Empresa A
+        MvcResult cliRes = mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Carlos Perfil 360",
+                                  "telefone": "(11) 98765-4321",
+                                  "email": "carlos@cliente.com"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long clienteId = objectMapper.readTree(cliRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 2. Cadastrar 2 aparelhos para o cliente
+        long aparelho1Id = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643801", "Preto");
+        long aparelho2Id = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643802", "Branco");
+
+        // 3. Criar 3 OS: 1 ENTREGUE (250.00), 1 CONCLUIDA (150.00) e 1 AGUARDANDO_APROVACAO (900.00 - nao deve somar)
+        long osEntregueId = abrirOrdemServico(empresaA.getId(), clienteId, aparelho1Id, "Troca de tela");
+        avancarParaOrcamento(empresaA.getId(), osEntregueId, "Troca frontal", "280.00", "30.00");
+        concluirOrdemServico(empresaA.getId(), osEntregueId, 90);
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osEntregueId + "/entrega")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk());
+
+        long osConcluidaId = abrirOrdemServico(empresaA.getId(), clienteId, aparelho2Id, "Troca de bateria");
+        avancarParaOrcamento(empresaA.getId(), osConcluidaId, "Bateria substituida", "150.00", "0.00");
+        concluirOrdemServico(empresaA.getId(), osConcluidaId, 60);
+
+        long osAguardandoId = abrirOrdemServico(empresaA.getId(), clienteId, aparelho1Id, "Placa nao liga");
+        avancarParaOrcamento(empresaA.getId(), osAguardandoId, "Reparo em placa", "900.00", "0.00");
+
+        // 4. PUT /avaliacao -> 400 para nota 6 (fora de 1..5)
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId + "/avaliacao")
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "avaliacaoGeral": 6,
+                                  "observacaoAvaliacao": "Nota acima do permitido"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields['avaliacaoGeral']").exists());
+
+        // 5. PUT /avaliacao -> 200 com nota 5 e observacao normalizada
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId + "/avaliacao")
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "avaliacaoGeral": 5,
+                                  "observacaoAvaliacao": "  Cliente recorrente, aprova rápido  "
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avaliacaoGeral").value(5))
+                .andExpect(jsonPath("$.observacaoAvaliacao").value("Cliente recorrente, aprova rápido"));
+
+        // 6. GET /perfil-360 na Empresa A -> contadores reais, soma apenas CONCLUIDA+ENTREGUE e historico das 3 OS
+        mockMvc.perform(get(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId + "/perfil-360")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cliente.id").value(clienteId))
+                .andExpect(jsonPath("$.cliente.avaliacaoGeral").value(5))
+                .andExpect(jsonPath("$.cliente.observacaoAvaliacao").value("Cliente recorrente, aprova rápido"))
+                .andExpect(jsonPath("$.totalAparelhosCadastrados").value(2))
+                .andExpect(jsonPath("$.totalOrdensServico").value(3))
+                .andExpect(jsonPath("$.totalReparosConcluidos").value(2))
+                .andExpect(jsonPath("$.valorTotalGasto").value(400.0))
+                .andExpect(jsonPath("$.ordensServico.length()").value(3))
+                .andExpect(jsonPath("$.ordensServico[0].codigoPublico").isNotEmpty())
+                .andExpect(jsonPath("$.ordensServico[0].descricaoAparelho").value("Apple iPhone 15 Pro"));
+
+        // 7. Isolamento cross-tenant: Empresa B recebe 404 em perfil-360 e avaliacao
+        mockMvc.perform(get(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId + "/perfil-360")
+                        .with(jwtEmpresa(empresaB.getId())))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put(ApiBasePaths.CLIENTE_ROOT + "/" + clienteId + "/avaliacao")
+                        .with(jwtEmpresa(empresaB.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "avaliacaoGeral": 1,
+                                  "observacaoAvaliacao": "Tentativa cross-tenant"
+                                }
+                                """))
+                .andExpect(status().isNotFound());
+
+        var clienteEmpresaA = clienteRepository.findByIdAndEmpresaId(clienteId, empresaA.getId()).orElseThrow();
+        assertThat(clienteEmpresaA.getAvaliacaoGeral()).isEqualTo(5);
+        assertThat(clienteEmpresaA.getObservacaoAvaliacao()).isEqualTo("Cliente recorrente, aprova rápido");
+    }
+
+    private long cadastrarAparelho(Long empresaId, long clienteId, String imei, String cor) throws Exception {
+        MvcResult res = mockMvc.perform(post(ApiBasePaths.APARELHO_ROOT)
+                        .with(jwtEmpresa(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "celularId": %d,
+                                  "imei": "%s",
+                                  "cor": "%s"
+                                }
+                                """.formatted(clienteId, celularCatalogo.getId(), imei, cor)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private long abrirOrdemServico(Long empresaId, long clienteId, long aparelhoId, String relato) throws Exception {
+        MvcResult res = mockMvc.perform(post(ApiBasePaths.ORDEM_SERVICO_ROOT)
+                        .with(jwtEmpresa(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "aparelhoId": %d,
+                                  "relatoCliente": "%s"
+                                }
+                                """.formatted(clienteId, aparelhoId, relato)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private void avancarParaOrcamento(Long empresaId, long osId, String laudo, String maoDeObra, String desconto) throws Exception {
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/analise")
+                        .with(jwtEmpresa(empresaId)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/orcamento")
+                        .with(jwtEmpresa(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "laudoTecnico": "%s",
+                                  "valorMaoDeObra": %s,
+                                  "valorDesconto": %s
+                                }
+                                """.formatted(laudo, maoDeObra, desconto)))
+                .andExpect(status().isOk());
+    }
+
+    private void concluirOrdemServico(Long empresaId, long osId, int garantiaDias) throws Exception {
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/aprovacao")
+                        .with(jwtEmpresa(empresaId)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/reparo")
+                        .with(jwtEmpresa(empresaId)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/conclusao")
+                        .with(jwtEmpresa(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "garantiaDias": %d }
+                                """.formatted(garantiaDias)))
+                .andExpect(status().isOk());
+    }
+
     private JwtRequestPostProcessor jwtEmpresa(Long empresaId) {
         return jwt()
                 .jwt(b -> b.subject("10")

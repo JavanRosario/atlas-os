@@ -14,6 +14,8 @@ public final class ClienteTestDataBuilder {
     private String email;
     private String observacoes;
     private EnderecoCliente endereco;
+    private Integer avaliacaoGeral;
+    private String observacaoAvaliacao;
 
     private ClienteTestDataBuilder() {
     }
@@ -108,6 +110,16 @@ public final class ClienteTestDataBuilder {
         return this;
     }
 
+    public ClienteTestDataBuilder comAvaliacaoGeral(Integer avaliacaoGeral) {
+        this.avaliacaoGeral = avaliacaoGeral;
+        return this;
+    }
+
+    public ClienteTestDataBuilder comObservacaoAvaliacao(String observacaoAvaliacao) {
+        this.observacaoAvaliacao = observacaoAvaliacao;
+        return this;
+    }
+
     public Cliente construir() {
         Cliente cliente = new Cliente();
         cliente.setId(this.id);
@@ -118,6 +130,8 @@ public final class ClienteTestDataBuilder {
         cliente.setEmail(this.email);
         cliente.setObservacoes(this.observacoes);
         cliente.setEndereco(this.endereco);
+        cliente.setAvaliacaoGeral(this.avaliacaoGeral);
+        cliente.setObservacaoAvaliacao(this.observacaoAvaliacao);
         return cliente;
     }
 
