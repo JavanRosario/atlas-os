@@ -48,5 +48,6 @@ class ProductionProfileConfigTest {
         assertThat(environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class)).isFalse();
         assertThat(environment.getProperty("springdoc.api-docs.enabled", Boolean.class)).isFalse();
         assertThat(applicationContext.getBeansOfType(DevDataSeeder.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(DevLoginConsoleListener.class)).isEmpty();
     }
 }
