@@ -49,7 +49,7 @@ const ITENS_MENU = [
     rota: '/ordens-servico',
     icone: BuildOutlined,
     perfis: ['SUPER_ADMIN', 'GERENTE', 'TECNICO', 'ATENDENTE'],
-    disponivel: false,
+    disponivel: true,
   },
   {
     grupo: 'Operação',

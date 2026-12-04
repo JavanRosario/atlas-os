@@ -9,6 +9,9 @@ import { EmpresasPage } from './pages/EmpresasPage';
 import { InicioPage } from './pages/InicioPage';
 import { LoginPage } from './pages/LoginPage';
 import { NaoEncontradaPage } from './pages/NaoEncontradaPage';
+import { NovaOrdemServicoPage } from './pages/NovaOrdemServicoPage';
+import { OrdemServicoDetalhePage } from './pages/OrdemServicoDetalhePage';
+import { OrdensServicoPage } from './pages/OrdensServicoPage';
 import { UsuariosPage } from './pages/UsuariosPage';
 import { RotaProtegida } from './routes/RotaProtegida';
 import { temaCorporativo } from './theme/temaCorporativo';
@@ -25,6 +28,9 @@ export function AppRoutes() {
         }
       >
         <Route path="/" element={<InicioPage />} />
+        <Route path="/ordens-servico" element={<OrdensServicoPage />} />
+        <Route path="/ordens-servico/nova" element={<NovaOrdemServicoPage />} />
+        <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
         <Route path="/clientes" element={<ClientesPage />} />
         <Route path="/celulares" element={<CelularesPage />} />
         <Route
