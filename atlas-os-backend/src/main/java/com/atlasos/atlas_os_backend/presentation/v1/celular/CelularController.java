@@ -2,6 +2,7 @@ package com.atlasos.atlas_os_backend.presentation.v1.celular;
 
 import com.atlasos.atlas_os_backend.application.celular.query.CelularFiltro;
 import com.atlasos.atlas_os_backend.application.celular.query.CelularQueryService;
+import com.atlasos.atlas_os_backend.infrastructure.security.SecurityAnnotations.CheckSecurity;
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,18 +24,21 @@ public class CelularController implements CelularControllerOpenApi {
     private final CelularMapper celularMapper;
 
     @Override
+    @CheckSecurity.Celulares.PodeConsultar
     @GetMapping
     public List<CelularDto> listar(@RequestParam String fabricante) {
         return celularMapper.paraListaDto(celularQueryService.buscarPorFabricante(fabricante));
     }
 
     @Override
+    @CheckSecurity.Celulares.PodeConsultar
     @GetMapping("/{id}")
     public CelularDto buscarPorId(@PathVariable Long id) {
         return celularMapper.paraDto(celularQueryService.buscarOuFalhar(id));
     }
 
     @Override
+    @CheckSecurity.Celulares.PodeConsultar
     @GetMapping("/fabricante-paginado")
     public Page<CelularDto> buscarPaginado(Pageable pageable, CelularFiltro filtro) {
         return celularQueryService.buscarPaginado(filtro, pageable)

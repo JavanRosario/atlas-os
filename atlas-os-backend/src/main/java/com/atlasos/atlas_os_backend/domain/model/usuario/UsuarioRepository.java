@@ -1,5 +1,7 @@
 package com.atlasos.atlas_os_backend.domain.model.usuario;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -36,9 +38,15 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
         return normalizado != null && existsByEmail(normalizado);
     }
 
+    @EntityGraph(attributePaths = "empresa")
     Optional<Usuario> findByIdAndEmpresaId(Long id, Long empresaId);
 
     boolean existsByIdAndEmpresaId(Long id, Long empresaId);
 
+    @Override
+    @EntityGraph(attributePaths = "empresa")
+    Page<Usuario> findAll(Pageable pageable);
+
+    @EntityGraph(attributePaths = "empresa")
     Page<Usuario> findAllByEmpresaId(Long empresaId, Pageable pageable);
 }

@@ -5,11 +5,6 @@ import com.atlasos.atlas_os_backend.domain.exception.EntidadeEmUsoException;
 import com.atlasos.atlas_os_backend.domain.exception.EntidadeNaoEncontradaException;
 import com.atlasos.atlas_os_backend.domain.exception.NegocioException;
 import com.atlasos.atlas_os_backend.domain.exception.TokenInvalidoException;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.extern.slf4j.Slf4j;
-import com.atlasos.atlas_os_backend.domain.exception.EntidadeEmUsoException;
-import com.atlasos.atlas_os_backend.domain.exception.EntidadeNaoEncontradaException;
-import com.atlasos.atlas_os_backend.domain.exception.NegocioException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -22,9 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
@@ -34,49 +26,12 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
-import java.net.URI;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
-@Slf4j
-@RestControllerAdvice
-public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
-
-    private static final String BASE_TYPE_URI = "https://atlas-os.com/erros/";
-
-    @ExceptionHandler(CredenciaisInvalidasException.class)
-    public ResponseEntity<ProblemDetail> tratarCredenciaisInvalidas(
-            CredenciaisInvalidasException ex,
-            HttpServletRequest request
-    ) {
-        return responder(HttpStatus.UNAUTHORIZED, "Credenciais inválidas", ex.getMessage(), request.getRequestURI());
-    }
-
-    @ExceptionHandler(TokenInvalidoException.class)
-    public ResponseEntity<ProblemDetail> tratarTokenInvalido(
-            TokenInvalidoException ex,
-            HttpServletRequest request
-    ) {
-        HttpStatus status = ex.isAutenticacao() ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
-        String titulo = ex.isAutenticacao() ? "Token inválido" : "Solicitação inválida";
-        return responder(status, titulo, ex.getMessage(), request.getRequestURI());
-    }
-
-    @ExceptionHandler(EntidadeNaoEncontradaException.class)
-    public ResponseEntity<ProblemDetail> tratarEntidadeNaoEncontrada(
-            EntidadeNaoEncontradaException ex,
-            HttpServletRequest request
-    ) {
-        return responder(HttpStatus.NOT_FOUND, "Recurso não encontrado", ex.getMessage(), request.getRequestURI());
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -106,50 +61,46 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private final MessageSource messageSource;
 
+    @ExceptionHandler(CredenciaisInvalidasException.class)
+    public ResponseEntity<ProblemDetail> tratarCredenciaisInvalidas(
+            CredenciaisInvalidasException ex, WebRequest request) {
+        ProblemDetail problem = criarProblemDetail(
+                HttpStatus.UNAUTHORIZED, TipoProblema.CREDENCIAIS_INVALIDAS, ex.getMessage(), request);
+        return responderProblemDetail(problem);
+    }
+
+    @ExceptionHandler(TokenInvalidoException.class)
+    public ResponseEntity<ProblemDetail> tratarTokenInvalido(
+            TokenInvalidoException ex, WebRequest request) {
+        HttpStatus status = ex.isAutenticacao() ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
+        TipoProblema tipo = ex.isAutenticacao()
+                ? TipoProblema.TOKEN_INVALIDO
+                : TipoProblema.TOKEN_REDEFINICAO_INVALIDO;
+        ProblemDetail problem = criarProblemDetail(status, tipo, ex.getMessage(), request);
+        return responderProblemDetail(problem);
+    }
+
     @ExceptionHandler(EntidadeNaoEncontradaException.class)
     public ResponseEntity<ProblemDetail> tratarEntidadeNaoEncontrada(
             EntidadeNaoEncontradaException ex, WebRequest request) {
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.NOT_FOUND,
-                "/errors/recurso-nao-encontrado",
-                "Recurso não encontrado",
-                ex.getMessage(),
-                request
-        );
+                HttpStatus.NOT_FOUND, TipoProblema.RECURSO_NAO_ENCONTRADO, ex.getMessage(), request);
         return responderProblemDetail(problem);
     }
 
     @ExceptionHandler(EntidadeEmUsoException.class)
     public ResponseEntity<ProblemDetail> tratarEntidadeEmUso(
-            EntidadeEmUsoException ex,
-            HttpServletRequest request
-    ) {
-        return responder(HttpStatus.CONFLICT, "Entidade em uso", ex.getMessage(), request.getRequestURI());
             EntidadeEmUsoException ex, WebRequest request) {
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.CONFLICT,
-                "/errors/entidade-em-uso",
-                "Entidade em uso",
-                ex.getMessage(),
-                request
-        );
+                HttpStatus.CONFLICT, TipoProblema.ENTIDADE_EM_USO, ex.getMessage(), request);
         return responderProblemDetail(problem);
     }
 
     @ExceptionHandler(NegocioException.class)
     public ResponseEntity<ProblemDetail> tratarNegocio(
-            NegocioException ex,
-            HttpServletRequest request
-    ) {
-        return responder(HttpStatus.BAD_REQUEST, "Violação de regra de negócio", ex.getMessage(), request.getRequestURI());
             NegocioException ex, WebRequest request) {
         ProblemDetail problem = criarProblemDetail(
-                HttpStatusCode.valueOf(422),
-                "/errors/regra-de-negocio",
-                "Violação de regra de negócio",
-                ex.getMessage(),
-                request
-        );
+                HttpStatusCode.valueOf(422), TipoProblema.REGRA_DE_NEGOCIO, ex.getMessage(), request);
         return responderProblemDetail(problem);
     }
 
@@ -158,12 +109,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             DataIntegrityViolationException ex, WebRequest request) {
         log.warn("Violação de integridade de dados na requisição {}", extrairInstance(request), ex);
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.CONFLICT,
-                "/errors/conflito-de-dados",
-                "Conflito de dados",
-                MSG_CONFLITO_INTEGRIDADE,
-                request
-        );
+                HttpStatus.CONFLICT, TipoProblema.CONFLITO_DE_DADOS, MSG_CONFLITO_INTEGRIDADE, request);
         return responderProblemDetail(problem);
     }
 
@@ -172,34 +118,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             ObjectOptimisticLockingFailureException ex, WebRequest request) {
         log.warn("Conflito de lock otimista na requisição {}", extrairInstance(request));
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.CONFLICT,
-                "/errors/conflito-concorrencia",
-                "Conflito de concorrência",
-                MSG_CONFLITO_CONCORRENCIA,
-                request
-        );
+                HttpStatus.CONFLICT, TipoProblema.CONFLITO_CONCORRENCIA, MSG_CONFLITO_CONCORRENCIA, request);
         return responderProblemDetail(problem);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ProblemDetail> tratarAcessoNegado(
-            AccessDeniedException ex,
-            HttpServletRequest request
-    ) {
-        return responder(
-                HttpStatus.FORBIDDEN,
-                "Acesso negado",
-                "Você não possui permissão para executar esta operação.",
-                request.getRequestURI()
-        );
             AccessDeniedException ex, WebRequest request) {
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.FORBIDDEN,
-                "/errors/acesso-negado",
-                "Acesso negado",
-                MSG_ACESSO_NEGADO,
-                request
-        );
+                HttpStatus.FORBIDDEN, TipoProblema.ACESSO_NEGADO, MSG_ACESSO_NEGADO, request);
         return responderProblemDetail(problem);
     }
 
@@ -207,40 +134,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ProblemDetail> tratarParametroTipoInvalido(
             MethodArgumentTypeMismatchException ex, WebRequest request) {
         String detail = String.format(
-                "O parâmetro de URL '%s' recebeu um valor em formato inválido.",
-                ex.getName()
-        );
+                "O parâmetro de URL '%s' recebeu um valor em formato inválido.", ex.getName());
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.BAD_REQUEST,
-                "/errors/parametro-invalido",
-                "Parâmetro inválido",
-                detail,
-                request
-        );
+                HttpStatus.BAD_REQUEST, TipoProblema.PARAMETRO_INVALIDO, detail, request);
         return responderProblemDetail(problem);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> tratarErroInesperado(
-            Exception ex,
-            HttpServletRequest request
-    ) {
-        log.error("Erro interno inesperado na requisição {}", request.getRequestURI(), ex);
-        return responder(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Erro interno do servidor",
-                "Ocorreu um erro interno inesperado. Tente novamente mais tarde.",
-                request.getRequestURI()
-        );
             Exception ex, WebRequest request) {
         log.error("Erro interno inesperado ao processar requisição {}", extrairInstance(request), ex);
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "/errors/erro-interno",
-                "Erro interno do servidor",
-                MSG_ERRO_INTERNO,
-                request
-        );
+                HttpStatus.INTERNAL_SERVER_ERROR, TipoProblema.ERRO_INTERNO, MSG_ERRO_INTERNO, request);
         return responderProblemDetail(problem);
     }
 
@@ -249,11 +154,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpHeaders headers,
             HttpStatusCode status,
-            WebRequest request
-    ) {
-        Map<String, String> campos = new LinkedHashMap<>();
-        for (FieldError erro : ex.getBindingResult().getFieldErrors()) {
-            campos.putIfAbsent(erro.getField(), erro.getDefaultMessage());
             WebRequest request) {
         Map<String, String> fields = new LinkedHashMap<>();
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
@@ -262,17 +162,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         }
 
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.BAD_REQUEST,
-                "Dados inválidos",
-                "Um ou mais campos estão inválidos. Corrija e tente novamente.",
-                extrairUri(request)
-        );
-        problem.setProperty("fields", campos);
-                "/errors/dados-invalidos",
-                "Dados inválidos",
-                MSG_DADOS_INVALIDOS,
-                request
-        );
+                HttpStatus.BAD_REQUEST, TipoProblema.DADOS_INVALIDOS, MSG_DADOS_INVALIDOS, request);
         problem.setProperty("fields", fields);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -285,24 +175,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpMessageNotReadableException ex,
             HttpHeaders headers,
             HttpStatusCode status,
-            WebRequest request
-    ) {
-        String uri = extrairUri(request);
-        log.warn("Payload JSON ilegível ou inválido na requisição {}", uri);
-        ProblemDetail problem = criarProblemDetail(
-                HttpStatus.BAD_REQUEST,
-                "Mensagem ilegível",
-                "O corpo da requisição está inválido. Verifique a sintaxe e os campos enviados.",
-                uri
             WebRequest request) {
         log.warn("Payload JSON ilegível ou inválido na requisição {}", extrairInstance(request));
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.BAD_REQUEST,
-                "/errors/mensagem-incompreensivel",
-                "Mensagem incompreensível",
-                MSG_CORPO_ILEGIVEL,
-                request
-        );
+                HttpStatus.BAD_REQUEST, TipoProblema.MENSAGEM_INCOMPREENSIVEL, MSG_CORPO_ILEGIVEL, request);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
@@ -315,29 +191,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpStatusCode status,
             WebRequest request) {
         String detail = String.format(
-                "O parâmetro obrigatório '%s' não foi informado.",
-                ex.getParameterName()
-        );
+                "O parâmetro obrigatório '%s' não foi informado.", ex.getParameterName());
         ProblemDetail problem = criarProblemDetail(
-                HttpStatus.BAD_REQUEST,
-                "/errors/parametro-obrigatorio-ausente",
-                "Parâmetro obrigatório ausente",
-                detail,
-                request
-        );
+                HttpStatus.BAD_REQUEST, TipoProblema.PARAMETRO_OBRIGATORIO_AUSENTE, detail, request);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
     }
 
-    private ResponseEntity<ProblemDetail> responder(
-            HttpStatus status,
-            String titulo,
-            String detalhe,
-            String requestUri
-    ) {
-        ProblemDetail problem = criarProblemDetail(status, titulo, detalhe, requestUri);
-        return ResponseEntity.status(status)
     @Override
     protected ResponseEntity<Object> handleNoResourceFoundException(
             NoResourceFoundException ex,
@@ -346,42 +207,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             WebRequest request) {
         ProblemDetail problem = criarProblemDetail(
                 HttpStatus.NOT_FOUND,
-                "/errors/recurso-nao-encontrado",
-                "Recurso não encontrado",
+                TipoProblema.RECURSO_NAO_ENCONTRADO,
                 "O recurso solicitado não foi encontrado.",
-                request
-        );
+                request);
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problem);
     }
 
-    private ProblemDetail criarProblemDetail(
-            HttpStatus status,
-            String titulo,
-            String detalhe,
-            String requestUri
-    ) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detalhe);
-        problem.setTitle(titulo);
-        problem.setType(URI.create(BASE_TYPE_URI + status.value()));
-        if (requestUri != null && !requestUri.isBlank()) {
-            try {
-                problem.setInstance(new URI(null, null, requestUri, null));
-            } catch (Exception ignored) {
-                // Ignora URI malformada
-            }
-        }
-        problem.setProperty("timestamp", OffsetDateTime.now(ZoneOffset.UTC));
-        return problem;
-    }
-
-    private String extrairUri(WebRequest request) {
-        if (request instanceof ServletWebRequest servletWebRequest) {
-            return servletWebRequest.getRequest().getRequestURI();
-        }
-        return null;
-    }
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception ex,
@@ -399,14 +232,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
         String titulo = statusCode instanceof HttpStatus httpStatus
                 ? httpStatus.getReasonPhrase()
-                : "Erro na requisição";
-        ProblemDetail problem = criarProblemDetail(
-                statusCode,
-                "/errors/erro-requisicao",
-                titulo,
-                statusCode.is5xxServerError() ? MSG_ERRO_INTERNO : titulo,
-                request
-        );
+                : TipoProblema.ERRO_REQUISICAO.getTitulo();
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                statusCode, statusCode.is5xxServerError() ? MSG_ERRO_INTERNO : titulo);
+        problem.setType(TipoProblema.ERRO_REQUISICAO.getUri());
+        problem.setTitle(titulo);
+        enriquecerProblemDetail(problem, request);
         return ResponseEntity.status(statusCode)
                 .headers(headers)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -415,13 +246,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private ProblemDetail criarProblemDetail(
             HttpStatusCode status,
-            String type,
-            String title,
+            TipoProblema tipo,
             String detail,
             WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setType(URI.create(type));
-        problem.setTitle(title);
+        problem.setType(tipo.getUri());
+        problem.setTitle(tipo.getTitulo());
         enriquecerProblemDetail(problem, request);
         return problem;
     }
@@ -442,7 +272,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             if (requestUri != null && !requestUri.isBlank()) {
                 try {
                     return new URI(null, null, requestUri, null);
-                } catch (java.net.URISyntaxException e) {
+                } catch (URISyntaxException e) {
                     return null;
                 }
             }

@@ -1,7 +1,10 @@
 package com.atlasos.atlas_os_backend.infrastructure.security;
 
+import com.atlasos.atlas_os_backend.application.seguranca.SecurityChecks;
+import com.atlasos.atlas_os_backend.presentation.exceptionhandler.TipoProblema;
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,8 +34,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.DelegatingJwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.ObjectMapper;
 
@@ -42,14 +47,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.Instant;
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 @EnableConfigurationProperties(JwtProperties.class)
-public class SecurityConfig {
+public class ResourceServerConfig {
 
     @Bean
     public Clock systemClock() {
@@ -81,12 +86,17 @@ public class SecurityConfig {
 
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName(JwtTokenService.CLAIM_AUTHORITIES);
-        authoritiesConverter.setAuthorityPrefix("");
+        JwtGrantedAuthoritiesConverter authoritiesClaimConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesClaimConverter.setAuthoritiesClaimName(JwtTokenService.CLAIM_AUTHORITIES);
+        authoritiesClaimConverter.setAuthorityPrefix("");
+
+        JwtGrantedAuthoritiesConverter scopeConverter = new JwtGrantedAuthoritiesConverter();
+
+        DelegatingJwtGrantedAuthoritiesConverter delegatingConverter =
+                new DelegatingJwtGrantedAuthoritiesConverter(List.of(authoritiesClaimConverter, scopeConverter));
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+        converter.setJwtGrantedAuthoritiesConverter(delegatingConverter);
         return converter;
     }
 
@@ -95,14 +105,18 @@ public class SecurityConfig {
             HttpSecurity http,
             JwtDecoder accessJwtDecoder,
             JwtAuthenticationConverter jwtAuthenticationConverter,
+            SecurityChecks securityChecks,
             ObjectMapper objectMapper
     ) throws Exception {
+        AssinaturaAtivaFilter assinaturaAtivaFilter = new AssinaturaAtivaFilter(securityChecks, objectMapper);
+
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/",
                                 "/swagger-ui.html",
@@ -127,18 +141,28 @@ public class SecurityConfig {
                                         response,
                                         objectMapper,
                                         HttpStatus.UNAUTHORIZED,
-                                        "Não autenticado",
+                                        TipoProblema.NAO_AUTENTICADO,
                                         "Token de acesso ausente, inválido ou expirado.",
                                         request.getRequestURI()
                                 ))
+                        .accessDeniedHandler((request, response, deniedEx) ->
+                                escreverProblemDetail(
+                                        response,
+                                        objectMapper,
+                                        HttpStatus.FORBIDDEN,
+                                        TipoProblema.ACESSO_NEGADO,
+                                        "Você não possui permissão para acessar este recurso.",
+                                        request.getRequestURI()
+                                ))
                 )
+                .addFilterAfter(assinaturaAtivaFilter, BearerTokenAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authEx) ->
                                 escreverProblemDetail(
                                         response,
                                         objectMapper,
                                         HttpStatus.UNAUTHORIZED,
-                                        "Não autenticado",
+                                        TipoProblema.NAO_AUTENTICADO,
                                         "Autenticação obrigatória para acessar este recurso.",
                                         request.getRequestURI()
                                 ))
@@ -147,7 +171,7 @@ public class SecurityConfig {
                                         response,
                                         objectMapper,
                                         HttpStatus.FORBIDDEN,
-                                        "Acesso negado",
+                                        TipoProblema.ACESSO_NEGADO,
                                         "Você não possui permissão para acessar este recurso.",
                                         request.getRequestURI()
                                 ))
@@ -183,19 +207,19 @@ public class SecurityConfig {
             HttpServletResponse response,
             ObjectMapper objectMapper,
             HttpStatus status,
-            String titulo,
+            TipoProblema tipo,
             String detalhe,
             String requestUri
     ) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detalhe);
-        problem.setTitle(titulo);
-        problem.setType(URI.create("https://atlas-os.com/erros/" + status.value()));
+        problem.setTitle(tipo.getTitulo());
+        problem.setType(tipo.getUri());
         try {
             problem.setInstance(new URI(null, null, requestUri, null));
         } catch (Exception ignored) {
             // Ignora URI malformada no cabeçalho de erro
         }
-        problem.setProperty("timestamp", OffsetDateTime.now(ZoneOffset.UTC));
+        problem.setProperty("timestamp", Instant.now());
 
         response.setStatus(status.value());
         if (status == HttpStatus.UNAUTHORIZED) {

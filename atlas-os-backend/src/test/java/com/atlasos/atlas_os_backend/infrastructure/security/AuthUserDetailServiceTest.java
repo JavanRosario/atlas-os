@@ -36,7 +36,7 @@ class AuthUserDetailServiceTest {
         usuario.setId(1L);
         usuario.setEmail("admin@atlasos.com");
         usuario.setSenha("$2a$10$hash");
-        usuario.setPerfil(PerfilUsuario.ADMINISTRADOR);
+        usuario.setPerfil(PerfilUsuario.SUPER_ADMIN);
 
         when(usuarioRepository.findByEmail("admin@atlasos.com")).thenReturn(Optional.of(usuario));
 

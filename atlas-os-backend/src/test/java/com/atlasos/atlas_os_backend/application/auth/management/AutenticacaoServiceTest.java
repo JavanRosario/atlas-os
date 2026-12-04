@@ -215,7 +215,7 @@ class AutenticacaoServiceTest {
         usuario.setNome("Javan Admin");
         usuario.setEmail(email);
         usuario.setSenha("$2a$10$hashAtual");
-        usuario.setPerfil(PerfilUsuario.ADMINISTRADOR);
+        usuario.setPerfil(PerfilUsuario.SUPER_ADMIN);
         return usuario;
     }
 }

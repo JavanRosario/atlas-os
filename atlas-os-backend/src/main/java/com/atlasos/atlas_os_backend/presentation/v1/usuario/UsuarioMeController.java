@@ -1,7 +1,9 @@
 package com.atlasos.atlas_os_backend.presentation.v1.usuario;
 
+import com.atlasos.atlas_os_backend.application.seguranca.SecurityChecks;
 import com.atlasos.atlas_os_backend.application.usuario.query.UsuarioAutenticadoQueryService;
 import com.atlasos.atlas_os_backend.domain.exception.CredenciaisInvalidasException;
+import com.atlasos.atlas_os_backend.infrastructure.security.SecurityAnnotations.CheckSecurity;
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,21 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class UsuarioMeController implements UsuarioMeControllerOpenApi {
 
     private final UsuarioAutenticadoQueryService usuarioAutenticadoQueryService;
+    private final SecurityChecks securityChecks;
 
+    @CheckSecurity.Usuarios.PodeConsultarProprioPerfil
     @GetMapping("/me")
     public UsuarioMeResponse buscarMeuPerfil(@AuthenticationPrincipal Jwt jwt) {
-        Long usuarioId = extrairUsuarioId(jwt);
+        Long usuarioId = securityChecks.getUsuarioId();
+        if (usuarioId == null) {
+            throw new CredenciaisInvalidasException();
+        }
         return UsuarioMeResponse.de(usuarioAutenticadoQueryService.buscarPerfilPorId(usuarioId));
-    }
-
-    private Long extrairUsuarioId(Jwt jwt) {
-        if (jwt == null || jwt.getSubject() == null || jwt.getSubject().isBlank()) {
-            throw new CredenciaisInvalidasException();
-        }
-        try {
-            return Long.parseLong(jwt.getSubject());
-        } catch (NumberFormatException ex) {
-            throw new CredenciaisInvalidasException();
-        }
     }
 }
