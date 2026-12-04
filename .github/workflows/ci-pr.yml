@@ -1,9 +1,10 @@
-name: CI - Pull Request (Backend & Frontend)
+name: CI - Pull Request (Backend, Frontend & Security)
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
 
 concurrency:
   group: ci-pr-${{ github.ref }}
@@ -16,15 +17,16 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (Java 25 + Spring Boot 4)
+    name: Backend (Java 25 + Spring Boot 4 + PG 17)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: atlas-os-backend
 
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17-alpine
         env:
           POSTGRES_DB: BD_atlas_os
           POSTGRES_USER: postgres
@@ -50,25 +52,60 @@ jobs:
           cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Compilar e executar testes
-        run: ./mvnw --batch-mode clean test -Dmaven.compiler.showWarnings=true
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/BD_atlas_os
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: postgres
           ATLAS_JWT_SECRET: ci-test-secret-key-atlas-os-minimum-32-bytes-hs256
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode --no-transfer-progress clean test
 
-      - name: Publicar relatório JUnit
+      - name: Publicar relatório JUnit no PR
         uses: dorny/test-reporter@v1
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         with:
           name: Testes Backend (JUnit)
           path: atlas-os-backend/target/surefire-reports/*.xml
           reporter: java-junit
           fail-on-error: false
 
+      - name: Resumo dos testes no Step Summary
+        if: always()
+        shell: bash
+        run: |
+          echo "## Relatório de Testes — Backend (Java 25)" >> "$GITHUB_STEP_SUMMARY"
+          shopt -s nullglob
+          reports=(target/surefire-reports/TEST-*.xml)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "Nenhum relatório JUnit encontrado." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "| Suite | Testes | Falhas | Erros | Ignorados |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| :--- | :---: | :---: | :---: | :---: |" >> "$GITHUB_STEP_SUMMARY"
+            for f in "${reports[@]}"; do
+              header=$(grep -m1 '<testsuite' "$f" || true)
+              name=$(echo "$header" | grep -oP 'name="\K[^"]+' || true)
+              tests=$(echo "$header" | grep -oP 'tests="\K[0-9]+' || true)
+              failures=$(echo "$header" | grep -oP 'failures="\K[0-9]+' || true)
+              errors=$(echo "$header" | grep -oP 'errors="\K[0-9]+' || true)
+              skipped=$(echo "$header" | grep -oP 'skipped="\K[0-9]+' || true)
+              echo "| \`${name:-desconhecida}\` | ${tests:-0} | ${failures:-0} | ${errors:-0} | ${skipped:-0} |" >> "$GITHUB_STEP_SUMMARY"
+            done
+          fi
+
+      - name: Upload de relatórios em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-pr-test-reports
+          path: atlas-os-backend/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
   frontend:
-    name: Frontend (React + Vite + Vitest)
+    name: Frontend (Node 22 + React + Vitest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: atlas-os-frontend
@@ -92,3 +129,30 @@ jobs:
 
       - name: Validar build de produção (Vite)
         run: npm run build
+
+      - name: Resumo Frontend no Step Summary
+        if: success()
+        shell: bash
+        run: |
+          echo "## Frontend (React + Vite + Vitest)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Testes Vitest: **aprovados**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Build de produção (\`dist/\`): **gerado com sucesso**" >> "$GITHUB_STEP_SUMMARY"
+
+  seguranca:
+    name: Segurança (Trivy FS & Secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Varredura de vulnerabilidades e segredos (Trivy)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+          format: table

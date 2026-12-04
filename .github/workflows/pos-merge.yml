@@ -3,6 +3,7 @@ name: CI - Pós-Merge (Main)
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: pos-merge-main
@@ -13,15 +14,16 @@ permissions:
 
 jobs:
   backend-package:
-    name: Backend Verify & Package (Java 25)
+    name: Backend Verify & Package (Java 25 + PG 17)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: atlas-os-backend
 
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17-alpine
         env:
           POSTGRES_DB: BD_atlas_os
           POSTGRES_USER: postgres
@@ -47,16 +49,64 @@ jobs:
           cache-dependency-path: atlas-os-backend/pom.xml
 
       - name: Validar testes e empacotar artefato
-        run: ./mvnw --batch-mode clean verify
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/BD_atlas_os
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: postgres
           ATLAS_JWT_SECRET: ci-test-secret-key-atlas-os-minimum-32-bytes-hs256
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode --no-transfer-progress clean verify
+
+      - name: Resumo dos testes no Step Summary
+        if: always()
+        shell: bash
+        run: |
+          echo "## Relatório de Testes — Main (Backend Java 25)" >> "$GITHUB_STEP_SUMMARY"
+          shopt -s nullglob
+          reports=(target/surefire-reports/TEST-*.xml target/failsafe-reports/TEST-*.xml)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "Nenhum relatório JUnit encontrado." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "| Suite | Testes | Falhas | Erros | Ignorados |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| :--- | :---: | :---: | :---: | :---: |" >> "$GITHUB_STEP_SUMMARY"
+            for f in "${reports[@]}"; do
+              header=$(grep -m1 '<testsuite' "$f" || true)
+              name=$(echo "$header" | grep -oP 'name="\K[^"]+' || true)
+              tests=$(echo "$header" | grep -oP 'tests="\K[0-9]+' || true)
+              failures=$(echo "$header" | grep -oP 'failures="\K[0-9]+' || true)
+              errors=$(echo "$header" | grep -oP 'errors="\K[0-9]+' || true)
+              skipped=$(echo "$header" | grep -oP 'skipped="\K[0-9]+' || true)
+              echo "| \`${name:-desconhecida}\` | ${tests:-0} | ${failures:-0} | ${errors:-0} | ${skipped:-0} |" >> "$GITHUB_STEP_SUMMARY"
+            done
+          fi
+
+      - name: Upload de relatórios em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-main-test-reports
+          path: |
+            atlas-os-backend/target/surefire-reports/
+            atlas-os-backend/target/failsafe-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publicar artefato JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-os-backend-jar
+          path: |
+            atlas-os-backend/target/atlas-os-backend-*.jar
+            !atlas-os-backend/target/*.original
+          if-no-files-found: error
+          retention-days: 30
 
   frontend-build:
     name: Frontend Test & Build (Node 22)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: atlas-os-frontend
@@ -75,7 +125,16 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
-      - name: Executar testes e gerar build
+      - name: Executar testes e gerar build de produção
         run: |
           npm run test:ci
           npm run build
+
+      - name: Publicar artefato Frontend (dist)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-os-frontend-dist
+          path: atlas-os-frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
