@@ -27,10 +27,13 @@ import {
 } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
+import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
 import { extrairProblemaApi } from '../api/apiClient';
 import { aparelhoService } from '../services/aparelhoService';
 import { celularService } from '../services/celularService';
+import { normalizarImei, validarImeiLuhn } from '../utils/imei';
 
 export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }) {
   const [aparelhos, setAparelhos] = useState([]);
@@ -45,12 +48,15 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
   const [carregandoCatalogo, setCarregandoCatalogo] = useState(false);
   const [celularSelecionado, setCelularSelecionado] = useState(null);
   const [buscaCatalogo, setBuscaCatalogo] = useState('');
+  const [validandoImei, setValidandoImei] = useState(false);
+  const [resultadoImei, setResultadoImei] = useState(null);
 
   const {
     register,
     handleSubmit,
     reset,
     setValue,
+    getValues,
     setError,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -111,6 +117,7 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
   const abrirNovoAparelho = () => {
     setEditando(null);
     setErroForm('');
+    setResultadoImei(null);
     setCelularSelecionado(null);
     setBuscaCatalogo('');
     reset({
@@ -128,6 +135,7 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
   const abrirEdicaoAparelho = (aparelho) => {
     setEditando(aparelho);
     setErroForm('');
+    setResultadoImei(null);
     setCelularSelecionado(
       aparelho.celularId
         ? { id: aparelho.celularId, fabricante: aparelho.marca, modelo: aparelho.modelo }
@@ -154,6 +162,29 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
       setValue('modelo', valor.modelo || '', { shouldValidate: true });
     } else {
       setValue('celularId', null);
+    }
+  };
+
+  const verificarSituacaoImei = async () => {
+    const imeiAtual = normalizarImei(getValues('imei'));
+    if (!imeiAtual) {
+      setError('imei', { type: 'manual', message: 'Informe um IMEI de 15 dígitos para verificar.' });
+      return;
+    }
+    if (!validarImeiLuhn(imeiAtual)) {
+      setError('imei', { type: 'manual', message: 'IMEI inválido pelo algoritmo de Luhn (15 dígitos).' });
+      setResultadoImei(null);
+      return;
+    }
+    setValidandoImei(true);
+    setResultadoImei(null);
+    try {
+      const resultado = await aparelhoService.validarImei(imeiAtual);
+      setResultadoImei(resultado);
+    } catch (error) {
+      setErroForm(extrairProblemaApi(error).mensagem);
+    } finally {
+      setValidandoImei(false);
     }
   };
 
@@ -281,14 +312,66 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
                 />
               </Stack>
 
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'flex-start' }}>
                 <TextField
                   label="IMEI"
+                  placeholder="15 dígitos numéricos"
                   fullWidth
                   error={Boolean(errors.imei)}
-                  helperText={errors.imei?.message}
-                  {...register('imei')}
+                  helperText={errors.imei?.message || 'Validado automaticamente pelo algoritmo de Luhn'}
+                  slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 20 } }}
+                  {...register('imei', {
+                    validate: (valor) => {
+                      if (!valor || !valor.trim()) return true;
+                      return validarImeiLuhn(valor) || 'IMEI inválido: informe 15 dígitos válidos (Luhn).';
+                    },
+                    onChange: () => {
+                      if (resultadoImei) setResultadoImei(null);
+                    },
+                  })}
                 />
+                <Button
+                  variant="outlined"
+                  size="medium"
+                  disabled={validandoImei}
+                  startIcon={validandoImei ? <CircularProgress size={16} /> : <ShieldOutlined fontSize="small" />}
+                  onClick={verificarSituacaoImei}
+                  sx={{ mt: { sm: 0.5 }, flexShrink: 0, whiteSpace: 'nowrap' }}
+                >
+                  Verificar IMEI
+                </Button>
+              </Stack>
+
+              {resultadoImei && (
+                <Alert
+                  severity={
+                    resultadoImei.bloqueado
+                      ? 'error'
+                      : resultadoImei.situacao === 'REGULAR'
+                        ? 'success'
+                        : 'info'
+                  }
+                  action={
+                    resultadoImei.urlVerificacaoManual ? (
+                      <Button
+                        component="a"
+                        href={resultadoImei.urlVerificacaoManual}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        color="inherit"
+                        size="small"
+                        endIcon={<OpenInNewOutlined fontSize="inherit" />}
+                      >
+                        Anatel
+                      </Button>
+                    ) : null
+                  }
+                >
+                  {resultadoImei.mensagem}
+                </Alert>
+              )}
+
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <TextField
                   label="Número de Série"
                   fullWidth

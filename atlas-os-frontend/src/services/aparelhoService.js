@@ -22,4 +22,11 @@ export const aparelhoService = {
     const { data } = await apiClient.put(`/api/v1/aparelhos/${aparelhoId}`, payload);
     return data;
   },
+
+  async validarImei(imei) {
+    const { data } = await apiClient.get('/api/v1/aparelhos/validar-imei', {
+      params: { imei },
+    });
+    return data;
+  },
 };

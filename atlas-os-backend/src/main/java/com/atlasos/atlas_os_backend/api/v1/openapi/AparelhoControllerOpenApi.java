@@ -3,6 +3,7 @@ package com.atlasos.atlas_os_backend.api.v1.openapi;
 import com.atlasos.atlas_os_backend.api.v1.model.input.AparelhoAtualizacaoInput;
 import com.atlasos.atlas_os_backend.api.v1.model.input.AparelhoInput;
 import com.atlasos.atlas_os_backend.api.v1.model.AparelhoResumoModel;
+import com.atlasos.atlas_os_backend.api.v1.model.ValidacaoImeiModel;
 import com.atlasos.atlas_os_backend.core.springdoc.SpringDocConfig;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -60,5 +61,19 @@ public interface AparelhoControllerOpenApi {
             @Parameter(description = "ID do aparelho", example = "1", required = true)
             Long aparelhoId,
             AparelhoAtualizacaoInput input
+    );
+
+    @Operation(
+            summary = "Validar IMEI (Luhn) e consultar situação de impedimento",
+            description = "Executa validação matemática Luhn de 15 dígitos e consulta o gateway plugável de blacklist/impedimento."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Resultado da validação de IMEI retornado"),
+            @ApiResponse(responseCode = "401", description = "Não autenticado"),
+            @ApiResponse(responseCode = "422", description = "IMEI ausente")
+    })
+    ValidacaoImeiModel validarImei(
+            @Parameter(description = "Número IMEI de 15 dígitos", example = "356938035643809", required = true)
+            String imei
     );
 }

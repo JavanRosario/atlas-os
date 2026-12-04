@@ -267,4 +267,55 @@ describe('ClientesPage e ModalAparelhosCliente (CLI-03)', () => {
     });
     expect(await screen.findByText('Avaliação do cliente salva com sucesso!')).toBeInTheDocument();
   });
+
+  it('deve validar IMEI por Luhn e exibir alerta visual quando IMEI constar como bloqueado (CLI-05)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(clienteService, 'listar').mockResolvedValueOnce({
+      content: [
+        {
+          id: 40,
+          nome: 'Lucas Mendes',
+          telefone: '(11) 96666-1111',
+        },
+      ],
+      totalElements: 1,
+      number: 0,
+      size: 10,
+    });
+    vi.spyOn(aparelhoService, 'listarPorCliente').mockResolvedValueOnce([]);
+    vi.spyOn(celularService, 'buscarCatalogo').mockResolvedValue([]);
+    const validarImeiSpy = vi.spyOn(aparelhoService, 'validarImei').mockResolvedValueOnce({
+      imei: '356938035643809',
+      luhnValido: true,
+      situacao: 'BLOQUEADO',
+      bloqueado: true,
+      mensagem: 'ATENÇÃO: IMEI consta na lista de impedimento/bloqueio.',
+      urlVerificacaoManual: 'https://www.consultaaparelhoimpedido.com.br/',
+    });
+
+    renderizarApp('/clientes', 'TECNICO');
+
+    expect(await screen.findByText('Lucas Mendes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /aparelhos de lucas mendes/i }));
+    await user.click(await screen.findByRole('button', { name: /novo aparelho/i }));
+
+    const campoImei = screen.getByLabelText(/^imei/i);
+    await user.type(campoImei, '356938035643800');
+    await user.click(screen.getByRole('button', { name: /verificar imei/i }));
+    expect(await screen.findByText(/imei inválido pelo algoritmo de luhn/i)).toBeInTheDocument();
+    expect(validarImeiSpy).not.toHaveBeenCalled();
+
+    await user.clear(campoImei);
+    await user.type(campoImei, '356938035643809');
+    await user.click(screen.getByRole('button', { name: /verificar imei/i }));
+
+    await waitFor(() => {
+      expect(validarImeiSpy).toHaveBeenCalledWith('356938035643809');
+    });
+    expect(await screen.findByText(/consta na lista de impedimento\/bloqueio/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /anatel/i })).toHaveAttribute(
+      'href',
+      'https://www.consultaaparelhoimpedido.com.br/'
+    );
+  });
 });

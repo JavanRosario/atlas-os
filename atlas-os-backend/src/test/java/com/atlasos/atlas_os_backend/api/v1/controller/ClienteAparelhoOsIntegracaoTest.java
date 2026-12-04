@@ -1,5 +1,6 @@
 package com.atlasos.atlas_os_backend.api.v1.controller;
 
+import com.atlasos.atlas_os_backend.domain.service.ConsultaImeiGateway;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import com.atlasos.atlas_os_backend.domain.repository.CelularRepository;
 import com.atlasos.atlas_os_backend.domain.repository.AparelhoRepository;
@@ -400,8 +401,8 @@ class ClienteAparelhoOsIntegracaoTest {
         long clienteId = objectMapper.readTree(cliRes.getResponse().getContentAsString()).get("id").asLong();
 
         // 2. Cadastrar 2 aparelhos para o cliente
-        long aparelho1Id = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643801", "Preto");
-        long aparelho2Id = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643802", "Branco");
+        long aparelho1Id = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643809", "Preto");
+        long aparelho2Id = cadastrarAparelho(empresaA.getId(), clienteId, "490154203237518", "Branco");
 
         // 3. Criar 3 OS: 1 ENTREGUE (250.00), 1 CONCLUIDA (150.00) e 1 AGUARDANDO_APROVACAO (900.00 - nao deve somar)
         long osEntregueId = abrirOrdemServico(empresaA.getId(), clienteId, aparelho1Id, "Troca de tela");
@@ -479,6 +480,65 @@ class ClienteAparelhoOsIntegracaoTest {
         var clienteEmpresaA = clienteRepository.findByIdAndEmpresaId(clienteId, empresaA.getId()).orElseThrow();
         assertThat(clienteEmpresaA.getAvaliacaoGeral()).isEqualTo(5);
         assertThat(clienteEmpresaA.getObservacaoAvaliacao()).isEqualTo("Cliente recorrente, aprova rápido");
+    }
+
+    @Test
+    @DisplayName("deve validar IMEI via GET /validar-imei exigindo JWT e diferenciando IMEI válido e inválido")
+    void deveValidarImeiNoEndpointDedicado() throws Exception {
+        mockMvc.perform(get(ApiBasePaths.APARELHO_ROOT + "/validar-imei")
+                        .param("imei", "356938035643809"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get(ApiBasePaths.APARELHO_ROOT + "/validar-imei")
+                        .param("imei", "356938-03-564380-9")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imei").value("356938035643809"))
+                .andExpect(jsonPath("$.luhnValido").value(true))
+                .andExpect(jsonPath("$.situacao").value("NAO_VERIFICADO"))
+                .andExpect(jsonPath("$.bloqueado").value(false))
+                .andExpect(jsonPath("$.urlVerificacaoManual").value(ConsultaImeiGateway.URL_CONSULTA_ANATEL));
+
+        mockMvc.perform(get(ApiBasePaths.APARELHO_ROOT + "/validar-imei")
+                        .param("imei", "356938035643800")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imei").value("356938035643800"))
+                .andExpect(jsonPath("$.luhnValido").value(false))
+                .andExpect(jsonPath("$.situacao").value("NAO_VERIFICADO"))
+                .andExpect(jsonPath("$.bloqueado").value(false));
+    }
+
+    @Test
+    @DisplayName("deve retornar 422 ao cadastrar aparelho via POST /aparelhos com IMEI inválido")
+    void deveRetornar422AoCadastrarAparelhoComImeiInvalido() throws Exception {
+        MvcResult cliRes = mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "Carlos Pereira",
+                                  "telefone": "(11) 97777-3333"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long clienteId = objectMapper.readTree(cliRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post(ApiBasePaths.APARELHO_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "celularId": %d,
+                                  "imei": "356938035643800",
+                                  "cor": "Preto"
+                                }
+                                """.formatted(clienteId, celularCatalogo.getId())))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.type").value("/errors/regra-de-negocio"));
     }
 
     private long cadastrarAparelho(Long empresaId, long clienteId, String imei, String cor) throws Exception {
