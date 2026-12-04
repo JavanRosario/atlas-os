@@ -2,7 +2,7 @@ name: CI - Pull Request (Backend, Frontend & Security)
 
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
     types: [opened, synchronize, reopened]
   workflow_dispatch:
 
