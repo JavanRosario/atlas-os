@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -32,6 +33,9 @@ class ProductionProfileConfigTest {
     @Autowired
     private Environment environment;
 
+    @Autowired
+    private ApplicationContext applicationContext;
+
     @Test
     @DisplayName("deve ativar base + production-env com show-sql=false, open-in-view=false, clean-disabled=true e sem db/testdata")
     void deveCarregarConfiguracoesSegurasEmProducao() {
@@ -43,5 +47,6 @@ class ProductionProfileConfigTest {
         assertThat(environment.getProperty("spring.flyway.locations")).doesNotContain("testdata");
         assertThat(environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class)).isFalse();
         assertThat(environment.getProperty("springdoc.api-docs.enabled", Boolean.class)).isFalse();
+        assertThat(applicationContext.getBeansOfType(DevDataSeeder.class)).isEmpty();
     }
 }
