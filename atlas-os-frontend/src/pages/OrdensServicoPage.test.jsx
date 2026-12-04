@@ -45,9 +45,11 @@ describe('OrdensServicoPage (FRONT-08)', () => {
 
     expect(await screen.findByText('Carlos Souza')).toBeInTheDocument();
     expect(screen.getByText('#42')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /visualizar os #42/i })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /visualização em kanban/i }));
     expect(await screen.findByText('Em Reparo')).toBeInTheDocument();
     expect(screen.getByText('Samsung Galaxy S24 Ultra')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /visualizar os #42/i })).toBeInTheDocument();
   });
 });
