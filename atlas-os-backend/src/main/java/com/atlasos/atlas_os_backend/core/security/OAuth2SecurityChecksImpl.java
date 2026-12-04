@@ -9,6 +9,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigInteger;
 import java.time.Clock;
@@ -18,6 +20,8 @@ import java.util.Optional;
 @Service("securityChecks")
 @RequiredArgsConstructor
 public class OAuth2SecurityChecksImpl implements SecurityChecks {
+
+    public static final String HEADER_EMPRESA_ID = "X-Empresa-Id";
 
     private static final String ROLE_SUPER_ADMIN = PerfilUsuario.SUPER_ADMIN.paraAutoridade().getAuthority();
     private static final String ROLE_GERENTE = PerfilUsuario.GERENTE.paraAutoridade().getAuthority();
@@ -41,10 +45,20 @@ public class OAuth2SecurityChecksImpl implements SecurityChecks {
 
     @Override
     public Long getEmpresaId() {
-        return extrairJwt()
+        Long empresaDoToken = extrairJwt()
                 .map(jwt -> jwt.getClaim(JwtTokenService.CLAIM_EMPRESA_ID))
                 .map(this::converterObjetoParaLong)
                 .orElse(null);
+
+        if (empresaDoToken != null) {
+            return empresaDoToken;
+        }
+
+        if (isSuperAdmin()) {
+            return extrairEmpresaIdDoHeader();
+        }
+
+        return null;
     }
 
     @Override
@@ -161,6 +175,15 @@ public class OAuth2SecurityChecksImpl implements SecurityChecks {
         } catch (ArithmeticException ex) {
             return null;
         }
+    }
+
+    private Long extrairEmpresaIdDoHeader() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
+            return null;
+        }
+        String header = attrs.getRequest().getHeader(HEADER_EMPRESA_ID);
+        Long id = converterLongSeguro(header);
+        return (id != null && id > 0) ? id : null;
     }
 
     private Long converterLongSeguro(String valor) {

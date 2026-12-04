@@ -9,10 +9,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -43,6 +46,7 @@ class OAuth2SecurityChecksImplTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     @Test
@@ -113,6 +117,60 @@ class OAuth2SecurityChecksImplTest {
         Empresa vencida = criarEmpresa(100L, true, AGORA.minus(1, ChronoUnit.SECONDS));
         when(empresaRepository.findById(100L)).thenReturn(Optional.of(vencida));
         assertThat(securityChecks.assinaturaEmpresaAtiva()).isFalse();
+    }
+
+    @Test
+    @DisplayName("deve retornar empresaId do header X-Empresa-Id para SUPER_ADMIN sem empresaId no JWT")
+    void deveRetornarEmpresaIdDoHeaderQuandoSuperAdminSemEmpresaNoJwt() {
+        autenticar("1", null, "ROLE_SUPER_ADMIN");
+        definirHeaderEmpresaId("42");
+
+        assertThat(securityChecks.getEmpresaId()).isEqualTo(42L);
+    }
+
+    @Test
+    @DisplayName("deve ignorar header X-Empresa-Id e manter empresaId do JWT para GERENTE e TECNICO")
+    void deveIgnorarHeaderXEmpresaIdQuandoGerenteOuTecnicoPossuirEmpresaNoJwt() {
+        definirHeaderEmpresaId("2");
+
+        autenticar("10", 1L, "ROLE_GERENTE");
+        assertThat(securityChecks.getEmpresaId()).isEqualTo(1L);
+
+        autenticar("20", 1L, "ROLE_TECNICO");
+        assertThat(securityChecks.getEmpresaId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("deve retornar null para ATENDENTE sem empresaId no JWT mesmo com header X-Empresa-Id")
+    void deveRetornarNullQuandoAtendenteSemEmpresaNoJwtEnviarHeaderXEmpresaId() {
+        autenticar("30", null, "ROLE_ATENDENTE");
+        definirHeaderEmpresaId("2");
+
+        assertThat(securityChecks.getEmpresaId()).isNull();
+    }
+
+    @Test
+    @DisplayName("deve retornar null para SUPER_ADMIN com header X-Empresa-Id invalido ou ausente")
+    void deveRetornarNullQuandoSuperAdminEnviarHeaderXEmpresaIdInvalido() {
+        autenticar("1", null, "ROLE_SUPER_ADMIN");
+
+        for (String valorInvalido : List.of("abc", "0", "-5", "", "   ")) {
+            definirHeaderEmpresaId(valorInvalido);
+            assertThat(securityChecks.getEmpresaId())
+                    .as("Header X-Empresa-Id='%s' deveria resultar em null", valorInvalido)
+                    .isNull();
+        }
+
+        RequestContextHolder.resetRequestAttributes();
+        assertThat(securityChecks.getEmpresaId()).isNull();
+    }
+
+    private void definirHeaderEmpresaId(String valor) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        if (valor != null) {
+            request.addHeader(OAuth2SecurityChecksImpl.HEADER_EMPRESA_ID, valor);
+        }
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     }
 
     private void autenticar(String sub, Long empresaId, String role) {

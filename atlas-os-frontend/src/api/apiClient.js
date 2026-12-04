@@ -2,6 +2,7 @@ import axios from 'axios';
 
 export const CHAVE_ACCESS_TOKEN = 'atlas_os_access_token';
 export const CHAVE_REFRESH_TOKEN = 'atlas_os_refresh_token';
+export const CHAVE_EMPRESA_ATIVA = 'atlas_os_empresa_ativa_id';
 
 const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8081';
 
@@ -28,11 +29,26 @@ export function configurarTokenBearer(accessToken) {
   }
 }
 
+export function configurarEmpresaAtiva(empresaId) {
+  if (empresaId) {
+    sessionStorage.setItem(CHAVE_EMPRESA_ATIVA, String(empresaId));
+    apiClient.defaults.headers.common['X-Empresa-Id'] = String(empresaId);
+  } else {
+    sessionStorage.removeItem(CHAVE_EMPRESA_ATIVA);
+    delete apiClient.defaults.headers.common['X-Empresa-Id'];
+  }
+}
+
 apiClient.interceptors.request.use((config) => {
   const token = sessionStorage.getItem(CHAVE_ACCESS_TOKEN);
   if (token && !config.headers?.Authorization) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const empresaAtiva = sessionStorage.getItem(CHAVE_EMPRESA_ATIVA);
+  if (empresaAtiva && !config.headers?.['X-Empresa-Id']) {
+    config.headers = config.headers || {};
+    config.headers['X-Empresa-Id'] = empresaAtiva;
   }
   return config;
 });

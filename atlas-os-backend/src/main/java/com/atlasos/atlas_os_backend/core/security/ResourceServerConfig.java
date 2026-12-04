@@ -108,7 +108,7 @@ public class ResourceServerConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(corsProperties.allowedOrigins());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", OAuth2SecurityChecksImpl.HEADER_EMPRESA_ID));
         config.setExposedHeaders(List.of("Location", "WWW-Authenticate"));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);

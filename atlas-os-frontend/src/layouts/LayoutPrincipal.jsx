@@ -13,6 +13,7 @@ import {
   ListItemText,
   Menu,
   MenuItem,
+  Select,
   Stack,
   Toolbar,
   Typography,
@@ -102,7 +103,7 @@ const ITENS_MENU = [
 ];
 
 export function LayoutPrincipal() {
-  const { usuario, sair, temPerfil } = useAuth();
+  const { usuario, sair, temPerfil, empresasDisponiveis, empresaAtivaId, selecionarEmpresaAtiva } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -166,18 +167,52 @@ export function LayoutPrincipal() {
               </Typography>
             </Stack>
 
-            {usuario?.nomeEmpresa && (
-              <Typography
-                variant="body2"
-                color="text.secondary"
+            {usuario?.perfil === 'SUPER_ADMIN' && empresasDisponiveis?.length > 0 ? (
+              <Stack
+                direction="row"
+                spacing={1}
+                alignItems="center"
                 sx={{
-                  display: { xs: 'none', sm: 'block' },
                   pl: 1.5,
                   borderLeft: `1px solid ${TOKENS.borderSubtle}`,
                 }}
               >
-                {usuario.nomeEmpresa}
-              </Typography>
+                <BusinessOutlined sx={{ fontSize: 16, color: TOKENS.fgMuted, display: { xs: 'none', sm: 'block' } }} />
+                <Select
+                  size="small"
+                  value={empresaAtivaId || ''}
+                  onChange={(e) => selecionarEmpresaAtiva(e.target.value)}
+                  inputProps={{ 'aria-label': 'Empresa ativa para operação' }}
+                  sx={{
+                    minWidth: { xs: 140, sm: 200 },
+                    height: 32,
+                    fontSize: '0.8125rem',
+                    fontWeight: 500,
+                    bgcolor: TOKENS.bgCanvas,
+                    '& .MuiSelect-select': { py: 0.5, px: 1.25 },
+                  }}
+                >
+                  {empresasDisponiveis.map((emp) => (
+                    <MenuItem key={emp.id} value={String(emp.id)} sx={{ fontSize: '0.85rem' }}>
+                      {emp.nomeFantasia}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </Stack>
+            ) : (
+              usuario?.nomeEmpresa && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{
+                    display: { xs: 'none', sm: 'block' },
+                    pl: 1.5,
+                    borderLeft: `1px solid ${TOKENS.borderSubtle}`,
+                  }}
+                >
+                  {usuario.nomeEmpresa}
+                </Typography>
+              )
             )}
           </Stack>
 
@@ -372,7 +407,7 @@ export function LayoutPrincipal() {
 
       <Box component="main" sx={{ flexGrow: 1, p: { xs: 2, sm: 3.5 }, minWidth: 0, maxWidth: 1360 }}>
         <Toolbar sx={{ minHeight: '56px !important' }} />
-        <Outlet />
+        <Outlet key={empresaAtivaId || 'global'} />
       </Box>
 
       <ModalAlterarSenha aberto={modalSenhaAberto} aoFechar={() => setModalSenhaAberto(false)} />
