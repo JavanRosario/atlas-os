@@ -7,4 +7,6 @@ import java.util.Optional;
 public interface EmpresaRepository extends JpaRepository<Empresa, Long> {
 
     Optional<Empresa> findByCnpj(String cnpj);
+
+    boolean existsByCnpj(String cnpj);
 }

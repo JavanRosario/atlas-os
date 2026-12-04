@@ -2,7 +2,7 @@
 
 > **Produto**: Atlas OS — Plataforma SaaS multi-tenant para gestão de Assistências Técnicas de Celulares (Web React + API Java/Spring Boot).  
 > **Stack Frontend**: Vite + React (JavaScript) + Material UI (MUI) + React Router + Axios + Context API + React Hook Form (tema claro corporativo minimalista com foco em produtividade de balcão/desktop).  
-> **Stack Backend**: Java 21 LTS + Spring Boot + Spring Security (`SecurityChecks` + `SecurityAnnotations`) + `ProblemDetail` nativo (RFC 7807) + DDD/CQRS leve (`*QueryService`) + JPA Auditing & `@Version` + UUID v7 + PostgreSQL 17 + Flyway + Testcontainers (`@ServiceConnection`) + Docker Hardened + CI/CD DevSecOps (Trivy/JaCoCo/Sonar) + Kubernetes/Helm.  
+> **Stack Backend**: Java 25 LTS + Spring Boot 4.x + Spring Security (`SecurityChecks` + `SecurityAnnotations`) + `ProblemDetail` nativo (RFC 9457) + DDD/CQRS leve (`*QueryService`) + JPA Auditing & `@Version` + UUID v7 + PostgreSQL 17 + Flyway + Testcontainers (`@ServiceConnection`) + Docker Hardened + CI/CD DevSecOps (Trivy/JaCoCo/Sonar) + Kubernetes/Helm.  
 > **Metodologia**: Karl Wiegers (*Software Requirements*), Mike Cohn (*User Stories Applied — INVEST/Gherkin*), Jeff Patton (*User Story Mapping*) e Ian Sommerville (*Engenharia de Software*).  
 > **Versão**: 2.0 • **Data**: 2026-12-03
 
@@ -55,7 +55,7 @@ O **Atlas OS** é um sistema web SaaS multi-tenant voltado para assistências t�
 | ID | Regra de Negócio |
 | :--- | :--- |
 | **RN-01** | **Isolamento Multi-Tenant Obrigatório**: toda entidade operacional (`Cliente`, `Aparelho`, `OrdemServico`, `Peca`, `MovimentacaoEstoque`, `LancamentoFinanceiro`) pertence a exatamente uma `Empresa` (`empresa_id`). O `empresa_id` é sempre extraído do token JWT do usuário autenticado — jamais aceito diretamente do corpo/query da requisição para perfis de loja. |
-| **RN-02** | **Validade da Assinatura**: se `empresa.statusAssinatura == false` ou `empresa.validade < agora (UTC)`, operações de escrita daquela empresa são bloqueadas com resposta padronizada RFC 7807 (`403 Forbidden`), permitindo apenas leitura/exportação ou regularização pelo `SUPER_ADMIN`. |
+| **RN-02** | **Validade da Assinatura**: se `empresa.statusAssinatura == false` ou `empresa.validade < agora (UTC)`, operações de escrita daquela empresa são bloqueadas com resposta padronizada RFC 9457 (`403 Forbidden`), permitindo apenas leitura/exportação ou regularização pelo `SUPER_ADMIN`. |
 | **RN-03** | **Identidade e Credenciais**: o e-mail do usuário é único no sistema (normalizado com `trim` e minúsculas) e usado como `username` na autenticação. Senhas são armazenadas exclusivamente com hash `BCrypt` (nunca em texto plano nem expostas em logs/`toString()`). |
 | **RN-04** | **Máquina de Estados da Ordem de Serviço** *(Enum rico `StatusOrdemServico`)*: transições válidas são controladas dentro do próprio enum (com `setStatus` privado na entidade):<br>• `ABERTA` → `EM_ANALISE`, `CANCELADA`<br>• `EM_ANALISE` → `AGUARDANDO_APROVACAO`, `SEM_REPARO`, `CANCELADA`<br>• `AGUARDANDO_APROVACAO` → `APROVADA`, `REPROVADA`, `CANCELADA`<br>• `APROVADA` → `EM_REPARO`, `AGUARDANDO_PECA`, `CANCELADA`<br>• `AGUARDANDO_PECA` → `EM_REPARO`, `CANCELADA`<br>• `EM_REPARO` → `PRONTA`, `AGUARDANDO_PECA`, `SEM_REPARO`<br>• `PRONTA` / `REPROVADA` / `SEM_REPARO` → `ENTREGUE`<br>• `ENTREGUE` e `CANCELADA` são estados terminais. |
 | **RN-05** | **Código Público UUID v7 na OS**: toda `OrdemServico` possui `Long id` interno (PK) e `UUID codigo` público gerado com **UUID v7 (ordenado por tempo via `IdGenerator`)** no `@PrePersist` (evitando fragmentação de índice B-Tree no PostgreSQL), além de número sequencial por empresa (ex.: `OS-2026-0001`). Rotas públicas usam apenas `codigo`. |
@@ -77,7 +77,7 @@ O **Atlas OS** é um sistema web SaaS multi-tenant voltado para assistências t�
 | ID | Requisito Funcional | Prioridade | RNs |
 | :--- | :--- | :---: | :--- |
 | **RF-01** | Alinhar `Estado`/`Cidade` à `V002`, ampliar `nm_telefone` (`V006`), isolar `afterMigrate.sql` em `db/testdata/`, configurar `spring.profiles.group` em YAML (`base`, `development-env`, `docker-env`, `production-env`), UTC, `open-in-view=false` e `SpringDataAuditingConfig` (`@EnableJpaAuditing`). | Must | RN-11 |
-| **RF-02** | Centralizar tratamento de erros REST via `ApiExceptionHandler` usando **`ProblemDetail` nativo do Spring** (RFC 7807) mapeando `400` (`fields` via `MessageSource`), `403`, `404`, `409` (unicidade/em uso/lock otimista), `422` (`NegocioException`) e `500`. | Must | RN-14 |
+| **RF-02** | Centralizar tratamento de erros REST via `ApiExceptionHandler` usando **`ProblemDetail` nativo do Spring** (RFC 9457) mapeando `400` (`fields` via `MessageSource`), `403`, `404`, `409` (unicidade/em uso/lock otimista), `422` (`NegocioException`) e `500`. | Must | RN-14 |
 | **RF-03** | Refatorar `Celular` para **CQRS leve** (`CelularQueryService` separado de escrita, `domain` isolado de `api`, sem `Specification.where()`), configurar `SpringDocConfig` com Bearer JWT e criar infraestrutura de testes **Testcontainers PostgreSQL 17 (`@ServiceConnection`) + classes base `*IT`**. | Should | RN-12 |
 
 ### Épico 2 — Autenticação, Multi-Tenant e Gestão de Usuários (`AUTH`)
@@ -149,7 +149,7 @@ O **Atlas OS** é um sistema web SaaS multi-tenant voltado para assistências t�
 | :--- | :--- | :--- |
 | **RNF-01** | **Segurança / Auth** | Autenticação stateless via JWT assinado (RSA/HMAC com segredo externalizado via variável de ambiente), senhas com `BCrypt`, autorização por `@CheckSecurity` e CORS restrito às origens configuradas. |
 | **RNF-02** | **Isolamento Multi-Tenant** | 100% das queries de entidades de negócio filtram por `empresa_id` autenticado; testes de integração obrigatórios provando que um usuário da Empresa A recebe `404`/`403` ao tentar acessar recursos da Empresa B. |
-| **RNF-03** | **Padronização de Erros** | Toda resposta `4xx`/`5xx` segue RFC 7807 (`status`, `type`, `title`, `detail`, `userMessage`, `timestamp`, `objects[]`) sem jamais vazar stack trace ou SQL ao cliente. |
+| **RNF-03** | **Padronização de Erros** | Toda resposta `4xx`/`5xx` segue RFC 9457 (`type`, `title`, `status`, `detail`, `instance`, `timestamp`, `fields`) em `application/problem+json` sem jamais vazar stack trace ou SQL ao cliente. |
 | **RNF-04** | **Performance & JPA** | Endpoints paginados (`@PageableDefault`) com tradução segura de sort; consultas com associações protegidas contra N+1 (`fetch` condicional em Specifications); respostas de listagem p95 < 300 ms em carga normal. |
 | **RNF-05** | **Evolução de Banco** | Schema gerenciado 100% por Flyway (`V00X__descricao-em-portugues.sql`), migrações imutáveis após merge, índices explícitos em todas as FKs (`empresa_id`, `cliente_id`, `ordem_servico_id`), `ddl-auto=validate` no CI/produção. |
 | **RNF-06** | **Qualidade & Testes** | Separação Maven Surefire (`*Test` unitários) e Failsafe (`*IT` integração); cobertura mínima de regras críticas (máquina de estados da OS, isolamento multi-tenant, estoque, autenticação) executada em todo PR no GitHub Actions. |
@@ -258,7 +258,7 @@ Release 3 — V2 (Escala SaaS, Comissões, Fotos e Auto-cadastro):
 | Código | Release | Camada | Prioridade | Status Inicial | Título Resumido | RFs |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
 | **FRONT-01** | MVP | frontend | Alta | Ready | Setup Vite + React (JS) + Material UI (tema claro corporativo minimalista) + React Router + estrutura de pastas | RF-07 |
-| **FRONT-02** | MVP | frontend | Alta | Ready | Configurar cliente Axios, interceptors JWT/refresh, `AuthContext` e Snackbar global de erros RFC 7807 | RF-07 |
+| **FRONT-02** | MVP | frontend | Alta | Ready | Configurar cliente Axios, interceptors JWT/refresh, `AuthContext` e Snackbar global de erros RFC 9457 | RF-07 |
 | **FRONT-03** | MVP | frontend | Alta | Backlog | Criar Layout Shell corporativo MUI (Sidebar recolhível por papel, AppBar, Breadcrumbs, rotas protegidas e páginas 403/404) | RF-07 |
 | **FRONT-04** | MVP | frontend | Alta | Backlog | Criar tela de Gestão de Usuários da Empresa (tabela MUI, modal criar/editar papel, ativar/inativar e alterar senha) | RF-06 |
 | **FRONT-05** | MVP | frontend | Alta | Backlog | Criar tela de Gestão de Empresas SaaS para `SUPER_ADMIN` (listagem, validade assinatura e modal empresa + gerente) | RF-27 |

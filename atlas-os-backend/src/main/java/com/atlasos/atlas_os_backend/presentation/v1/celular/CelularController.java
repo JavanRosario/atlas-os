@@ -4,7 +4,6 @@ import com.atlasos.atlas_os_backend.application.celular.query.CelularFiltro;
 import com.atlasos.atlas_os_backend.application.celular.query.CelularQueryService;
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import lombok.RequiredArgsConstructor;
-import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,25 +17,26 @@ import java.util.List;
 @RestController
 @RequestMapping(ApiBasePaths.CELULAR_ROOT)
 @RequiredArgsConstructor
-public class CelularController {
+public class CelularController implements CelularControllerOpenApi {
 
     private final CelularQueryService celularQueryService;
     private final CelularMapper celularMapper;
 
+    @Override
     @GetMapping
     public List<CelularDto> listar(@RequestParam String fabricante) {
         return celularMapper.paraListaDto(celularQueryService.buscarPorFabricante(fabricante));
     }
 
+    @Override
     @GetMapping("/{id}")
     public CelularDto buscarPorId(@PathVariable Long id) {
         return celularMapper.paraDto(celularQueryService.buscarOuFalhar(id));
     }
 
+    @Override
     @GetMapping("/fabricante-paginado")
-    public Page<CelularDto> buscarPaginado(
-            @ParameterObject Pageable pageable,
-            @ParameterObject CelularFiltro filtro) {
+    public Page<CelularDto> buscarPaginado(Pageable pageable, CelularFiltro filtro) {
         return celularQueryService.buscarPaginado(filtro, pageable)
                 .map(celularMapper::paraDto);
     }
