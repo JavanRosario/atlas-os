@@ -3,6 +3,7 @@ import { CssBaseline, ThemeProvider } from '@mui/material';
 import { AuthProvider } from './contexts/AuthContext';
 import { LayoutPrincipal } from './layouts/LayoutPrincipal';
 import { AcessoNegadoPage } from './pages/AcessoNegadoPage';
+import { AcompanharOrdemServicoPage } from './pages/AcompanharOrdemServicoPage';
 import { CelularesPage } from './pages/CelularesPage';
 import { ClientesPage } from './pages/ClientesPage';
 import { EmpresasPage } from './pages/EmpresasPage';
@@ -20,6 +21,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/acompanhar/:codigo" element={<AcompanharOrdemServicoPage />} />
       <Route
         element={
           <RotaProtegida>
