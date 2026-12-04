@@ -21,6 +21,7 @@ import {
 } from '@mui/material';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
+import { ChecklistEntradaResumo } from '../components/ChecklistEntradaResumo';
 import { extrairProblemaApi } from '../api/apiClient';
 import { ordemServicoService } from '../services/ordemServicoService';
 import { STATUS_OS_META } from './OrdensServicoPage';
@@ -338,17 +339,7 @@ export function OrdemServicoDetalhePage() {
                   {os.laudoTecnico || 'Aguardando diagnóstico técnico.'}
                 </Typography>
               </Box>
-              {os.checklistEntrada && (
-                <Box>
-                  <Typography variant="caption" color="text.secondary">Checklist de entrada</Typography>
-                  <Typography className="dado-tecnico" color="text.secondary">
-                    Liga: {os.checklistEntrada.liga ? 'Sim' : 'Não'} • Tela quebrada:{' '}
-                    {os.checklistEntrada.telaQuebrada ? 'Sim' : 'Não'} • Carregador:{' '}
-                    {os.checklistEntrada.carregadorIncluso ? 'Sim' : 'Não'} • Chip:{' '}
-                    {os.checklistEntrada.chipIncluso ? 'Sim' : 'Não'}
-                  </Typography>
-                </Box>
-              )}
+              <ChecklistEntradaResumo checklist={os.checklistEntrada} />
             </Stack>
 
             <Divider sx={{ my: 2.5 }} />

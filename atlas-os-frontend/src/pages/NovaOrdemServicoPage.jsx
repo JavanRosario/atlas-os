@@ -6,10 +6,8 @@ import {
   Autocomplete,
   Box,
   Button,
-  Checkbox,
   CircularProgress,
   Divider,
-  FormControlLabel,
   InputAdornment,
   Paper,
   Radio,
@@ -24,6 +22,7 @@ import {
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
+import { ChecklistEntradaEditor } from '../components/ChecklistEntradaEditor';
 import { extrairProblemaApi } from '../api/apiClient';
 import { aparelhoService } from '../services/aparelhoService';
 import { celularService } from '../services/celularService';
@@ -565,72 +564,19 @@ export function NovaOrdemServicoPage() {
                 {...register('relatoCliente', { required: 'Descreva o relato do cliente.' })}
               />
 
-              <Paper variant="outlined" sx={{ p: 2, bgcolor: TOKENS.bgCanvas }}>
-                <Typography
-                  sx={{
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.05em',
-                    textTransform: 'uppercase',
-                    color: TOKENS.fgMuted,
-                    mb: 1,
-                  }}
-                >
-                  Checklist físico de entrada
-                </Typography>
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 0.5 }}>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={checklist.liga}
-                        onChange={(e) => setChecklist((p) => ({ ...p, liga: e.target.checked }))}
-                      />
-                    }
-                    label="Aparelho liga"
-                  />
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={checklist.telaQuebrada}
-                        onChange={(e) => setChecklist((p) => ({ ...p, telaQuebrada: e.target.checked }))}
-                      />
-                    }
-                    label="Tela quebrada / trincada"
-                  />
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={checklist.carregadorIncluso}
-                        onChange={(e) => setChecklist((p) => ({ ...p, carregadorIncluso: e.target.checked }))}
-                      />
-                    }
-                    label="Carregador incluso"
-                  />
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={checklist.chipIncluso}
-                        onChange={(e) => setChecklist((p) => ({ ...p, chipIncluso: e.target.checked }))}
-                      />
-                    }
-                    label="Chip SIM incluso"
-                  />
-                </Box>
-              </Paper>
+              <ChecklistEntradaEditor
+                valor={checklist}
+                aoAlterar={setChecklist}
+                observacoesProps={register('observacoesChecklist')}
+                erroObservacoes={errors.observacoesChecklist?.message}
+              />
 
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                <TextField
-                  label="Observações do checklist (opcional)"
-                  fullWidth
-                  error={Boolean(errors.observacoesChecklist)}
-                  helperText={errors.observacoesChecklist?.message}
-                  {...register('observacoesChecklist')}
-                />
+              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="flex-start">
                 <TextField
                   label="Previsão de entrega (opcional)"
                   type="date"
                   slotProps={{ inputLabel: { shrink: true } }}
-                  sx={{ minWidth: 210 }}
+                  sx={{ minWidth: 230 }}
                   {...register('previstaEntregaEm')}
                 />
               </Stack>
