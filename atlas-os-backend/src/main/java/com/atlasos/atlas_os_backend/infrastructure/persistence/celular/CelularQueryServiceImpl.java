@@ -21,6 +21,11 @@ public class CelularQueryServiceImpl implements CelularQueryService {
 
     private final CelularRepository celularRepository;
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws CelularNaoEncontradoException quando o registro não for encontrado no repositório
+     */
     @Override
     public Celular buscarOuFalhar(Long id) {
         return celularRepository.findById(id)

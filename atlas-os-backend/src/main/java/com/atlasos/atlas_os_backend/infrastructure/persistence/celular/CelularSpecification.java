@@ -11,6 +11,15 @@ public final class CelularSpecification {
     private CelularSpecification() {
     }
 
+    /**
+     * Compõe dinamicamente a {@link Specification} de busca de celulares a partir do filtro informado.
+     * Campos nulos ou em branco (bem como filtro nulo) não adicionam predicados (retornam conjunção neutra);
+     * quando informado, {@code fabricante} aplica correspondência parcial ({@code LIKE %valor%})
+     * sem distinção entre maiúsculas e minúsculas normalizada via {@link Locale#ROOT}.
+     *
+     * @param filtro critérios opcionais de pesquisa
+     * @return especificação JPA pronta para composição ou execução paginada
+     */
     public static Specification<Celular> comFiltro(CelularFiltro filtro) {
         if (filtro == null) {
             return (root, query, cb) -> cb.conjunction();
