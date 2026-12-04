@@ -66,4 +66,155 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
       expect(pdfSpy).toHaveBeenCalledWith(7, 'ENTRADA');
     });
   });
+
+  it('deve aplicar mascara BRL, calcular total liquido e bloquear desconto maior que mao de obra no orcamento', async () => {
+    const user = userEvent.setup();
+    const osEmAnalise = {
+      id: 12,
+      codigoPublico: '01950000-0000-7000-8000-000000000012',
+      status: 'EM_ANALISE',
+      nomeCliente: 'Carlos Souza',
+      marcaAparelho: 'Samsung',
+      modeloAparelho: 'Galaxy S24',
+      relatoCliente: 'Tela trincada',
+      valorMaoDeObra: 0,
+      valorPecas: 0,
+      valorDesconto: 0,
+      valorTotal: 0,
+      historico: [{ id: 1, statusNovo: 'EM_ANALISE', observacao: 'Análise técnica iniciada.', ocorridoEm: '2026-12-04T12:10:00Z' }],
+    };
+
+    vi.spyOn(ordemServicoService, 'buscarDetalhe').mockResolvedValueOnce(osEmAnalise);
+    const registrarSpy = vi.spyOn(ordemServicoService, 'registrarOrcamento').mockResolvedValueOnce({
+      ...osEmAnalise,
+      status: 'AGUARDANDO_APROVACAO',
+      laudoTecnico: 'Troca do módulo frontal completo.',
+      valorMaoDeObra: 280,
+      valorDesconto: 30,
+      valorTotal: 250,
+    });
+
+    render(
+      <ThemeProvider theme={temaCorporativo}>
+        <MemoryRouter initialEntries={['/ordens-servico/12']}>
+          <AuthProvider
+            usuarioInicial={{ id: 1, nome: 'Técnico', email: 'tec@atlasos.com', perfil: 'TECNICO', nomeEmpresa: 'Loja A' }}
+          >
+            <Routes>
+              <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText('Ordem de Serviço #12')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /registrar orçamento/i }));
+
+    const campoLaudo = await screen.findByLabelText(/laudo técnico/i);
+    const campoMaoDeObra = screen.getByLabelText(/valor da mão de obra/i);
+    const campoDesconto = screen.getByLabelText(/desconto/i);
+
+    expect(campoMaoDeObra).toHaveAttribute('inputmode', 'numeric');
+    expect(campoDesconto).toHaveAttribute('inputmode', 'numeric');
+    expect(campoMaoDeObra).toHaveValue('R$ 0,00');
+    expect(campoDesconto).toHaveValue('R$ 0,00');
+
+    // Testa laudo apenas com espaços e mão de obra zerada
+    await user.type(campoLaudo, '   ');
+    await user.click(screen.getByRole('button', { name: /salvar orçamento/i }));
+    expect(await screen.findByText('Informe o laudo técnico.')).toBeInTheDocument();
+    expect(screen.getByText('Informe um valor da mão de obra maior que R$ 0,00.')).toBeInTheDocument();
+
+    await user.clear(campoLaudo);
+    await user.type(campoLaudo, 'Troca do módulo frontal completo.');
+
+    // Digita R$ 280,00 (28000 centavos) na mão de obra
+    await user.type(campoMaoDeObra, '28000');
+    expect(campoMaoDeObra).toHaveValue('R$ 280,00');
+    expect(screen.getByTestId('total-liquido-orcamento')).toHaveTextContent('R$ 280,00');
+
+    // Digita desconto maior que mão de obra (R$ 300,00) e verifica bloqueio
+    await user.type(campoDesconto, '30000');
+    expect(campoDesconto).toHaveValue('R$ 300,00');
+
+    await user.click(screen.getByRole('button', { name: /salvar orçamento/i }));
+    expect(await screen.findByText('O desconto não pode ser maior que o valor da mão de obra.')).toBeInTheDocument();
+    expect(registrarSpy).not.toHaveBeenCalled();
+
+    // Corrige desconto para R$ 30,00 e verifica total líquido em tempo real (R$ 250,00)
+    await user.clear(campoDesconto);
+    expect(campoDesconto).toHaveValue('R$ 0,00');
+    await user.type(campoDesconto, '3000');
+    expect(campoDesconto).toHaveValue('R$ 30,00');
+    expect(screen.getByTestId('total-liquido-orcamento')).toHaveTextContent('R$ 250,00');
+
+    await user.click(screen.getByRole('button', { name: /salvar orçamento/i }));
+    await waitFor(() => {
+      expect(registrarSpy).toHaveBeenCalledWith(12, {
+        laudoTecnico: 'Troca do módulo frontal completo.',
+        valorMaoDeObra: 280,
+        valorDesconto: 30,
+      });
+    });
+  });
+
+  it('deve manter modal aberto e exibir erro da API ao falhar envio do orcamento', async () => {
+    const user = userEvent.setup();
+    const osEmAnalise = {
+      id: 15,
+      codigoPublico: '01950000-0000-7000-8000-000000000015',
+      status: 'EM_ANALISE',
+      nomeCliente: 'Ana Lima',
+      marcaAparelho: 'Dell',
+      modeloAparelho: 'Inspiron 15',
+      relatoCliente: 'Não liga',
+      valorMaoDeObra: 0,
+      valorPecas: 0,
+      valorDesconto: 0,
+      valorTotal: 0,
+      historico: [],
+    };
+
+    vi.spyOn(ordemServicoService, 'buscarDetalhe').mockResolvedValueOnce(osEmAnalise);
+    vi.spyOn(ordemServicoService, 'registrarOrcamento').mockRejectedValueOnce({
+      response: {
+        status: 400,
+        data: {
+          status: 400,
+          title: 'Dados inválidos',
+          detail: 'Corrija os campos informados.',
+          fields: {
+            valorMaoDeObra: 'Valor mínimo não atingido.',
+          },
+        },
+      },
+    });
+
+    render(
+      <ThemeProvider theme={temaCorporativo}>
+        <MemoryRouter initialEntries={['/ordens-servico/15']}>
+          <AuthProvider
+            usuarioInicial={{ id: 1, nome: 'Técnico', email: 'tec@atlasos.com', perfil: 'TECNICO', nomeEmpresa: 'Loja A' }}
+          >
+            <Routes>
+              <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText('Ordem de Serviço #15')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /registrar orçamento/i }));
+
+    await user.type(await screen.findByLabelText(/laudo técnico/i), 'Placa mãe em curto.');
+    await user.type(screen.getByLabelText(/valor da mão de obra/i), '10000');
+    await user.click(screen.getByRole('button', { name: /salvar orçamento/i }));
+
+    expect(await screen.findByText('Corrija os campos informados.')).toBeInTheDocument();
+    expect(screen.getByText('Valor mínimo não atingido.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });
