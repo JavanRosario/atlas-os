@@ -1,9 +1,9 @@
 :root {
-  /* Superfícies neutras levemente quentes (Stone / Paper) */
-  --bg-canvas: #f7f6f2;
+  /* Superfícies neutras off-white limpas (sem tom amarelado) */
+  --bg-canvas: #fafafa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1efe9;
-  --bg-hover: #eae7df;
+  --bg-subtle: #f4f4f5;
+  --bg-hover: #ebebee;
 
   /* Texto com contraste WCAG AA+ */
   --fg-primary: #18181b;
@@ -11,8 +11,8 @@
   --fg-muted: #71717a;
 
   /* Bordas finas de baixo contraste */
-  --border-subtle: #e4e1d8;
-  --border-strong: #cfcbc0;
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
 
   /* Destaque único (Azul Corporativo Atlas) */
   --accent: #1e3a8a;

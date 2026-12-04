@@ -2,15 +2,15 @@ import { createTheme } from '@mui/material/styles';
 import { ptBR } from '@mui/material/locale';
 
 export const TOKENS = {
-  bgCanvas: '#F7F6F2',
+  bgCanvas: '#FAFAFA',
   bgSurface: '#FFFFFF',
-  bgSubtle: '#F1EFE9',
-  bgHover: '#EAE7DF',
+  bgSubtle: '#F4F4F5',
+  bgHover: '#EBEBEE',
   fgPrimary: '#18181B',
   fgSecondary: '#52525B',
   fgMuted: '#71717A',
-  borderSubtle: '#E4E1D8',
-  borderStrong: '#CFCBC0',
+  borderSubtle: '#E4E4E7',
+  borderStrong: '#D4D4D8',
   accent: '#1E3A8A',
   accentHover: '#172554',
   accentSoft: '#EFF6FF',
@@ -192,7 +192,7 @@ export const temaCorporativo = createTheme(
         styleOverrides: {
           hover: {
             '&:hover': {
-              backgroundColor: '#FAF9F6 !important',
+              backgroundColor: '#F9FAFB !important',
             },
           },
         },
