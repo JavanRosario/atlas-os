@@ -63,21 +63,21 @@ VALUES (
 )
 ON CONFLICT (nm_email) DO NOTHING;
 
--- 3. Empresa demo (Utech Reparos) + GERENTE inicial local (senha: Gerente@123)
+-- 3. Empresa fictícia de teste (Empresa Admin Teste) + GERENTE inicial local (senha: Gerente@123)
 INSERT INTO empresa (nm_nome_fantasia, nm_cnpj, nm_telefone, bo_assinatura, dt_validade)
 VALUES (
-    'Utech Reparos',
+    'Empresa Admin Teste',
     '11222333000181',
     '(11) 99999-0001',
     true,
     NOW() + INTERVAL '365 days'
 )
-ON CONFLICT (nm_cnpj) DO NOTHING;
+ON CONFLICT (nm_cnpj) DO UPDATE SET nm_nome_fantasia = EXCLUDED.nm_nome_fantasia;
 
 INSERT INTO usuario (nm_nome, nm_email, nm_password, nm_role, empresa_id)
 SELECT
-    'Gerente Utech Reparos',
-    'gerente@utech.com',
+    'Gerente Empresa Admin Teste',
+    'gerente@atlasos.com',
     '$2a$10$15NKRelU5UgwFxF00RMEdO7uUIQEa.3/5kCo9o.Bh0wQXEYRcKe/G',
     'GERENTE',
     e.cd_empresa
