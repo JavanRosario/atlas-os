@@ -4,6 +4,8 @@ public final class ApiBasePaths {
 
     private static final String VERSAO = "1";
     public static final String ROOT = "/api/v" + VERSAO;
+    public static final String AUTH_ROOT = ROOT + "/auth";
+    public static final String USUARIO_ROOT = ROOT + "/usuarios";
     public static final String CELULAR_ROOT = ROOT + "/celulares";
 
     private ApiBasePaths() {

@@ -14,7 +14,8 @@ import org.springframework.test.context.TestPropertySource;
 		"spring.jpa.hibernate.ddl-auto=create-drop",
 		"spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
 		"spring.jpa.properties.hibernate.default_schema=",
-		"spring.flyway.enabled=false"
+		"spring.flyway.enabled=false",
+		"atlas.security.jwt.secret-key=chave-exclusiva-de-testes-automatizados-atlas-os-2026-hs256"
 })
 class AtlasOsBackendApplicationTests {
 

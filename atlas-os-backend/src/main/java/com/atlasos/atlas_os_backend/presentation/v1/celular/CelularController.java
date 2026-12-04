@@ -18,7 +18,7 @@ import java.util.List;
 @RestController
 @RequestMapping(ApiBasePaths.CELULAR_ROOT)
 @RequiredArgsConstructor
-public class CelularController {
+public class CelularController implements CelularControllerOpenApi {
 
     private final CelularQueryService celularQueryService;
     private final CelularMapper celularMapper;

@@ -1,0 +1,122 @@
+package com.atlasos.atlas_os_backend.application.auth.management;
+
+import com.atlasos.atlas_os_backend.application.auth.NotificadorRedefinicaoSenha;
+import com.atlasos.atlas_os_backend.domain.exception.CredenciaisInvalidasException;
+import com.atlasos.atlas_os_backend.domain.exception.TokenInvalidoException;
+import com.atlasos.atlas_os_backend.domain.model.usuario.TokenRedefinicaoSenha;
+import com.atlasos.atlas_os_backend.domain.model.usuario.TokenRedefinicaoSenhaRepository;
+import com.atlasos.atlas_os_backend.domain.model.usuario.Usuario;
+import com.atlasos.atlas_os_backend.domain.model.usuario.UsuarioRepository;
+import com.atlasos.atlas_os_backend.infrastructure.security.AuthUserDetailService;
+import com.atlasos.atlas_os_backend.infrastructure.security.JwtProperties;
+import com.atlasos.atlas_os_backend.infrastructure.security.JwtTokenService;
+import com.atlasos.atlas_os_backend.infrastructure.security.VerificationTokenHasher;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+
+@Service
+@RequiredArgsConstructor
+public class AutenticacaoService {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtTokenService jwtTokenService;
+    private final JwtProperties jwtProperties;
+    private final UsuarioRepository usuarioRepository;
+    private final TokenRedefinicaoSenhaRepository tokenRedefinicaoSenhaRepository;
+    private final VerificationTokenHasher verificationTokenHasher;
+    private final PasswordEncoder passwordEncoder;
+    private final NotificadorRedefinicaoSenha notificadorRedefinicaoSenha;
+    private final Clock clock;
+
+    public ResultadoAutenticacao autenticar(String email, String senha) {
+        String emailNormalizado = AuthUserDetailService.normalizarEmail(email);
+        try {
+            Authentication autenticacao = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(emailNormalizado, senha));
+            Usuario usuario = (Usuario) autenticacao.getPrincipal();
+            return emitirTokens(usuario);
+        } catch (AuthenticationException ex) {
+            throw new CredenciaisInvalidasException();
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public ResultadoAutenticacao renovar(String refreshToken) {
+        Long usuarioId = jwtTokenService.validarRefreshTokenEExtrairUsuarioId(refreshToken);
+        Usuario usuario = usuarioRepository.buscarComEmpresaPorId(usuarioId)
+                .orElseThrow(TokenInvalidoException::refreshInvalido);
+        return emitirTokens(usuario);
+    }
+
+    @Transactional
+    public void solicitarRedefinicaoSenha(String email) {
+        String emailNormalizado = AuthUserDetailService.normalizarEmail(email);
+        if (emailNormalizado.isEmpty()) {
+            return;
+        }
+        usuarioRepository.findByEmail(emailNormalizado).ifPresent(usuario -> {
+            tokenRedefinicaoSenhaRepository.deleteAllByUsuarioIdAndUsadoEmIsNull(usuario.getId());
+
+            String tokenPuro = verificationTokenHasher.gerarTokenSeguro();
+            String tokenHash = verificationTokenHasher.hash(tokenPuro);
+            OffsetDateTime agora = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
+            OffsetDateTime expiraEm = agora.plus(jwtProperties.resetTokenExpiration());
+
+            TokenRedefinicaoSenha registro = TokenRedefinicaoSenha.criar(usuario, tokenHash, expiraEm, agora);
+            tokenRedefinicaoSenhaRepository.save(registro);
+
+            notificadorRedefinicaoSenha.notificar(usuario.getId(), usuario.getEmail(), tokenPuro, expiraEm);
+        });
+    }
+
+    @Transactional
+    public void redefinirSenha(String tokenPuro, String novaSenha) {
+        if (tokenPuro == null || tokenPuro.isBlank()) {
+            throw TokenInvalidoException.redefinicaoInvalido();
+        }
+        String tokenHash = verificationTokenHasher.hash(tokenPuro);
+        TokenRedefinicaoSenha registro = tokenRedefinicaoSenhaRepository.findByTokenHash(tokenHash)
+                .orElseThrow(TokenInvalidoException::redefinicaoInvalido);
+
+        OffsetDateTime agora = OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
+        if (!registro.estaValido(agora)) {
+            throw TokenInvalidoException.redefinicaoInvalido();
+        }
+
+        registro.marcarComoUsado(agora);
+        Usuario usuario = registro.getUsuario();
+        usuario.setSenha(passwordEncoder.encode(novaSenha));
+
+        tokenRedefinicaoSenhaRepository.save(registro);
+        usuarioRepository.save(usuario);
+    }
+
+    private ResultadoAutenticacao emitirTokens(Usuario usuario) {
+        String accessToken = jwtTokenService.gerarAccessToken(usuario);
+        String refreshToken = jwtTokenService.gerarRefreshToken(usuario);
+        return new ResultadoAutenticacao(
+                accessToken,
+                refreshToken,
+                "Bearer",
+                jwtTokenService.getAccessTokenExpirationSegundos()
+        );
+    }
+
+    public record ResultadoAutenticacao(
+            String accessToken,
+            String refreshToken,
+            String tokenType,
+            long expiresIn
+    ) {
+    }
+}
