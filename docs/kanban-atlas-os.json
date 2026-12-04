@@ -1,7 +1,7 @@
 {
   "projeto": "Atlas OS",
   "versao": "2.0",
-  "padraoBackend": "Java 21 LTS + Spring Boot + Spring Data JPA + Spring Security (JWT/RBAC) + ProblemDetail (RFC 7807) + Arquitetura Modular (DDD/CQRS leve) + PostgreSQL 17 + Flyway + Testcontainers + Docker/Kubernetes",
+  "padraoBackend": "Java 25 LTS + Spring Boot 4.x + Spring Data JPA + Spring Security (JWT/RBAC) + ProblemDetail (RFC 9457) + Arquitetura Modular (DDD/CQRS leve) + PostgreSQL 17 + Flyway + Testcontainers + Docker/Kubernetes",
   "stackFrontend": "Vite + React (JavaScript) + Material UI (MUI) + React Router + Axios + Context API + React Hook Form (tema claro corporativo minimalista)",
   "labels": [
     { "name": "epic:base", "color": "5319E7", "description": "Base técnica, padronização arquitetural e infraestrutura de código" },
@@ -63,13 +63,13 @@
     },
     {
       "code": "BASE-02",
-      "title": "[BASE-02] Implementar exceções de domínio e ApiExceptionHandler com ProblemDetail nativo (RFC 7807)",
+      "title": "[BASE-02] Implementar exceções de domínio e ApiExceptionHandler com ProblemDetail nativo (RFC 9457)",
       "milestone": "MVP - Base e OS",
       "status": "Ready",
       "labels": ["epic:base", "release:mvp", "camada:backend", "prioridade:alta"],
       "rfs": ["RF-02"],
       "rns": ["RN-14"],
-      "story": "Como consumidor da API (frontend React), quero receber erros no formato oficial ProblemDetail (RFC 7807 nativo do Spring) com semântica HTTP moderna (400/403/404/409/422/500), para exibir feedbacks claros sem classe manual legada nem vazamento de stack trace.",
+      "story": "Como consumidor da API (frontend React), quero receber erros no formato oficial ProblemDetail (RFC 9457 nativo do Spring) com semântica HTTP moderna (400/403/404/409/422/500), para exibir feedbacks claros sem classe manual legada nem vazamento de stack trace.",
       "criteriosAceitacao": [
         "Dado um GET para recurso inexistente, Quando EntidadeNaoEncontradaException for lançada, Então retorna HTTP 404 com ProblemDetail (status, type, title, detail).",
         "Dado violação de regra de negócio (NegocioException), Quando ocorrer, Então retorna HTTP 422 Unprocessable Entity com ProblemDetail.",
@@ -198,7 +198,7 @@
       "criteriosAceitacao": [
         "Dado um visitante não autenticado, Quando acessar qualquer rota interna, Então é redirecionado para /login.",
         "Dado e-mail e senha válidos preenchidos no formulário React Hook Form, Quando clicar em Entrar, Então salva sessão no AuthContext, anexa Bearer token no Axios e navega para o início do sistema.",
-        "Dado credenciais inválidas (HTTP 401), Quando a API responder com Problema RFC 7807, Então exibe Alert/Snackbar claro sem recarregar a página."
+        "Dado credenciais inválidas (HTTP 401), Quando a API responder com ProblemDetail RFC 9457, Então exibe Alert/Snackbar claro sem recarregar a página."
       ],
       "checklistTecnico": [
         "Criar página LoginPage com Card centralizado MUI (tema claro corporativo), campos e-mail/senha com botão mostrar/ocultar senha",
@@ -376,7 +376,7 @@
       "rns": ["RN-04", "RN-10"],
       "story": "Como desenvolvedor frontend, quero centralizar todas as chamadas Axios de Ordens de Serviço (CRUD, filtros, transições de status e download Blob de PDF) e utilitários de status/cores MUI, para reutilizar nas telas FRONT-07, FRONT-08 e FRONT-09.",
       "criteriosAceitacao": [
-        "Dado uma chamada de transição de status ou abertura de OS via ordemServicoService.js, Quando a API responder com sucesso ou Problema RFC 7807, Então retorna os dados formatados ou dispara feedback padronizado.",
+        "Dado uma chamada de transição de status ou abertura de OS via ordemServicoService.js, Quando a API responder com sucesso ou ProblemDetail RFC 9457, Então retorna os dados formatados ou dispara feedback padronizado.",
         "Dado o clique em Baixar PDF, Quando chamar baixarPdf(codigo) com responseType blob, Então abre/baixa o arquivo PDF da OS corretamente no navegador."
       ],
       "checklistTecnico": [
@@ -650,7 +650,7 @@
     },
     {
       "code": "FRONT-02",
-      "title": "[FRONT-02] Configurar Axios, interceptors JWT/refresh, AuthContext e Snackbar global de erros RFC 7807",
+      "title": "[FRONT-02] Configurar Axios, interceptors JWT/refresh, AuthContext e Snackbar global de erros RFC 9457",
       "milestone": "MVP - Base e OS",
       "status": "Ready",
       "labels": ["epic:frontend", "epic:auth", "release:mvp", "camada:frontend", "prioridade:alta"],
@@ -659,7 +659,7 @@
       "story": "Como usuário, quero que minhas requisições enviem o token automaticamente e que erros vindos da API apareçam em notificações claras, para nunca ver telas travadas ou mensagens técnicas cruas.",
       "criteriosAceitacao": [
         "Dado um usuário autenticado no AuthContext, Quando qualquer service chamar a instância api (Axios), Então o header Authorization: Bearer <token> é anexado automaticamente.",
-        "Dado uma resposta 400/403/404/409/500 no padrão Problema RFC 7807, Quando o interceptor capturar o erro, Então exibe userMessage no NotificationContext (Snackbar MUI).",
+        "Dado uma resposta 400/403/404/409/422/500 no padrão ProblemDetail RFC 9457, Quando o interceptor capturar o erro, Então exibe detail no NotificationContext (Snackbar MUI) e mapeia fields no formulário.",
         "Dado HTTP 401 por accessToken expirado, Quando existir refreshToken válido, Então renova o token e reexecuta a requisição original; se falhar, faz logout limpo."
       ],
       "checklistTecnico": [
@@ -905,7 +905,7 @@
       ],
       "checklistTecnico": [
         "Adicionar spring-boot-starter-actuator e configurar management.endpoint.health.probes.enabled=true + grupo readiness (db,readinessState)",
-        "Criar Dockerfile baseado em eclipse-temurin:21-jre-alpine com adduser spring, HEALTHCHECK e docker-entrypoint.sh",
+        "Criar Dockerfile baseado em eclipse-temurin:25-jre-alpine com adduser spring, HEALTHCHECK e docker-entrypoint.sh",
         "Criar docker-compose.tools.yml (postgres:17-alpine healthcheck + volume + localstack) e docker-compose.yml / docker-compose.services.yml (include + service_healthy + limits de memória)"
       ]
     },

@@ -1,0 +1,95 @@
+
+name: CI - Quality Gate & Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+    paths:
+      - 'atlas-os-backend/**'
+      - '.github/workflows/ci-pr.yml'
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+  security-events: write
+
+defaults:
+  run:
+    working-directory: atlas-os-backend
+
+jobs:
+  quality-and-tests:
+    name: Build, Tests & Code Quality
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: BD_atlas_os
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d BD_atlas_os"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout do código do PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: atlas-os-backend/pom.xml
+
+      - name: Build, Testes e Análise Estática
+        run: >
+          mvn clean verify
+          -Dmaven.compiler.showWarnings=true
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/BD_atlas_os
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
+
+      - name: Relatório Visual de Testes JUnit
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Testes JUnit
+          path: atlas-os-backend/target/surefire-reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Comentar Cobertura de Testes (JaCoCo) no PR
+        uses: madrapps/jacoco-report@v1.7.1
+        if: always()
+        with:
+          paths: atlas-os-backend/target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 50
+          min-coverage-changed-files: 60
+          title: Cobertura de Testes (JaCoCo)
+          update-comment: true
+
+      - name: Publicar Relatórios PMD e SpotBugs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-analise-estatica
+          path: |
+            atlas-os-backend/target/pmd.xml
+            atlas-os-backend/target/spotbugsXml.xml
+          if-no-files-found: warn
+          retention-days: 7

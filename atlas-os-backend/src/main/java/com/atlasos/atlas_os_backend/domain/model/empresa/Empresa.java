@@ -10,8 +10,10 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 
 import java.time.Instant;
+import java.util.Objects;
 
 @Entity
 @Table(name = "empresa")
@@ -19,6 +21,7 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
+@ToString(of = {"id", "nomeFantasia"})
 public class Empresa {
 
     @Id
@@ -41,4 +44,18 @@ public class Empresa {
 
     @Column(name = "dt_validade", nullable = false)
     private Instant validade;
+
+    /**
+     * Avalia se a assinatura está habilitada e vigente usando fronteira estritamente exclusiva em UTC
+     * ({@code validade.isAfter(agoraUtc)}): quando {@code validade} for igual a {@code agoraUtc},
+     * a assinatura já é considerada expirada ({@code false}).
+     *
+     * @param agoraUtc instante de referência em UTC; não pode ser nulo
+     * @return {@code true} somente se {@code statusAssinatura} for verdadeiro e {@code validade > agoraUtc}
+     * @throws NullPointerException se {@code agoraUtc} for nulo
+     */
+    public boolean isAssinaturaAtiva(Instant agoraUtc) {
+        Objects.requireNonNull(agoraUtc, "Instante de referência em UTC é obrigatório.");
+        return this.statusAssinatura && this.validade != null && this.validade.isAfter(agoraUtc);
+    }
 }
