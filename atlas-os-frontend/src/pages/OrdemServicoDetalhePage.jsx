@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import {
   Alert,
   Box,
@@ -25,9 +25,7 @@ import { extrairProblemaApi } from '../api/apiClient';
 import { ordemServicoService } from '../services/ordemServicoService';
 import { STATUS_OS_META } from './OrdensServicoPage';
 import { TOKENS } from '../theme/temaCorporativo';
-
-const formatarMoeda = (valor) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(valor || 0));
+import { formatarMoedaExibicao, formatarMoedaInput, parsearMoedaParaNumero } from '../utils/moeda';
 
 const formatarDataHora = (iso) => {
   if (!iso) return '—';
@@ -48,17 +46,31 @@ export function OrdemServicoDetalhePage() {
   const [snackbar, setSnackbar] = useState({ aberto: false, mensagem: '', severidade: 'success' });
 
   const [modalOrcamento, setModalOrcamento] = useState(false);
+  const [erroOrcamento, setErroOrcamento] = useState('');
   const [modalConclusao, setModalConclusao] = useState(false);
   const [garantiaDias, setGarantiaDias] = useState('90');
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
+    watch,
+    getValues,
+    setError,
+    trigger,
     formState: { errors },
   } = useForm({
-    defaultValues: { laudoTecnico: '', valorMaoDeObra: '', valorDesconto: '0' },
+    defaultValues: {
+      laudoTecnico: '',
+      valorMaoDeObra: formatarMoedaExibicao(0),
+      valorDesconto: formatarMoedaExibicao(0),
+    },
   });
+
+  const valorMaoDeObraAtual = parsearMoedaParaNumero(watch('valorMaoDeObra'));
+  const valorDescontoAtual = parsearMoedaParaNumero(watch('valorDesconto'));
+  const totalLiquidoOrcamento = Number((valorMaoDeObraAtual - valorDescontoAtual).toFixed(2));
 
   const carregarOs = useCallback(async () => {
     setCarregando(true);
@@ -92,16 +104,35 @@ export function OrdemServicoDetalhePage() {
   };
 
   const aoSalvarOrcamento = async (dados) => {
-    await executarTransicao(
-      () =>
-        ordemServicoService.registrarOrcamento(os.id, {
-          laudoTecnico: dados.laudoTecnico.trim(),
-          valorMaoDeObra: Number(dados.valorMaoDeObra),
-          valorDesconto: dados.valorDesconto ? Number(dados.valorDesconto) : 0,
-        }),
-      'Orçamento registrado e enviado para aprovação!'
-    );
-    setModalOrcamento(false);
+    setExecutandoAcao(true);
+    setErroOrcamento('');
+    setErro('');
+    try {
+      const atualizada = await ordemServicoService.registrarOrcamento(os.id, {
+        laudoTecnico: dados.laudoTecnico.trim(),
+        valorMaoDeObra: parsearMoedaParaNumero(dados.valorMaoDeObra),
+        valorDesconto: parsearMoedaParaNumero(dados.valorDesconto),
+      });
+      setOs(atualizada);
+      setSnackbar({
+        aberto: true,
+        mensagem: 'Orçamento registrado e enviado para aprovação!',
+        severidade: 'success',
+      });
+      setModalOrcamento(false);
+    } catch (error) {
+      const problema = extrairProblemaApi(error);
+      setErroOrcamento(problema.mensagem);
+      if (problema.campos) {
+        Object.entries(problema.campos).forEach(([campo, mensagem]) => {
+          if (['laudoTecnico', 'valorMaoDeObra', 'valorDesconto'].includes(campo)) {
+            setError(campo, { type: 'server', message: String(mensagem) });
+          }
+        });
+      }
+    } finally {
+      setExecutandoAcao(false);
+    }
   };
 
   const aoConcluir = async () => {
@@ -216,10 +247,11 @@ export function OrdemServicoDetalhePage() {
             size="small"
             disabled={executandoAcao}
             onClick={() => {
+              setErroOrcamento('');
               reset({
                 laudoTecnico: os.laudoTecnico || '',
-                valorMaoDeObra: os.valorMaoDeObra ? String(os.valorMaoDeObra) : '',
-                valorDesconto: os.valorDesconto ? String(os.valorDesconto) : '0',
+                valorMaoDeObra: formatarMoedaExibicao(os.valorMaoDeObra || 0),
+                valorDesconto: formatarMoedaExibicao(os.valorDesconto || 0),
               });
               setModalOrcamento(true);
             }}
@@ -324,20 +356,20 @@ export function OrdemServicoDetalhePage() {
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2 }}>
               <Box>
                 <Typography variant="caption" color="text.secondary">Mão de obra</Typography>
-                <Typography className="dado-tecnico">{formatarMoeda(os.valorMaoDeObra)}</Typography>
+                <Typography className="dado-tecnico">{formatarMoedaExibicao(os.valorMaoDeObra)}</Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary">Peças</Typography>
-                <Typography className="dado-tecnico">{formatarMoeda(os.valorPecas)}</Typography>
+                <Typography className="dado-tecnico">{formatarMoedaExibicao(os.valorPecas)}</Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary">Desconto</Typography>
-                <Typography className="dado-tecnico">{formatarMoeda(os.valorDesconto)}</Typography>
+                <Typography className="dado-tecnico">{formatarMoedaExibicao(os.valorDesconto)}</Typography>
               </Box>
               <Box>
                 <Typography variant="caption" color="text.secondary">Total</Typography>
                 <Typography className="dado-tecnico" sx={{ fontWeight: 700, color: TOKENS.accent }}>
-                  {formatarMoeda(os.valorTotal)}
+                  {formatarMoedaExibicao(os.valorTotal)}
                 </Typography>
               </Box>
             </Box>
@@ -393,11 +425,24 @@ export function OrdemServicoDetalhePage() {
       </Box>
 
       {/* Modal Orçamento */}
-      <Dialog open={modalOrcamento} onClose={() => setModalOrcamento(false)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={modalOrcamento}
+        onClose={() => {
+          setErroOrcamento('');
+          setModalOrcamento(false);
+        }}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle>Registrar Laudo e Orçamento</DialogTitle>
         <form onSubmit={handleSubmit(aoSalvarOrcamento)} noValidate>
           <DialogContent>
             <Stack spacing={2.5} sx={{ mt: 1 }}>
+              {erroOrcamento && (
+                <Alert severity="error" onClose={() => setErroOrcamento('')}>
+                  {erroOrcamento}
+                </Alert>
+              )}
               <TextField
                 label="Laudo Técnico"
                 fullWidth
@@ -405,28 +450,116 @@ export function OrdemServicoDetalhePage() {
                 minRows={3}
                 error={Boolean(errors.laudoTecnico)}
                 helperText={errors.laudoTecnico?.message}
-                {...register('laudoTecnico', { required: 'Informe o laudo técnico.' })}
+                {...register('laudoTecnico', {
+                  validate: (valor) => {
+                    const textoLimpo = (valor || '').trim();
+                    if (!textoLimpo) return 'Informe o laudo técnico.';
+                    if (textoLimpo.length < 3) return 'Informe ao menos 3 caracteres no laudo técnico.';
+                    return true;
+                  },
+                })}
               />
-              <Stack direction="row" spacing={2}>
-                <TextField
-                  label="Mão de Obra (R$)"
-                  type="number"
-                  fullWidth
-                  error={Boolean(errors.valorMaoDeObra)}
-                  helperText={errors.valorMaoDeObra?.message}
-                  {...register('valorMaoDeObra', { required: 'Informe o valor de mão de obra.' })}
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <Controller
+                  name="valorMaoDeObra"
+                  control={control}
+                  rules={{
+                    validate: (valor) => {
+                      const numero = parsearMoedaParaNumero(valor);
+                      if (numero < 0) return 'O valor da mão de obra não pode ser negativo.';
+                      if (numero <= 0) return 'Informe um valor da mão de obra maior que R$ 0,00.';
+                      return true;
+                    },
+                  }}
+                  render={({ field }) => (
+                    <TextField
+                      label="Valor da Mão de Obra"
+                      fullWidth
+                      value={field.value}
+                      onChange={(e) => {
+                        field.onChange(formatarMoedaInput(e.target.value));
+                        if (errors.valorDesconto) {
+                          trigger('valorDesconto');
+                        }
+                      }}
+                      onBlur={field.onBlur}
+                      inputRef={field.ref}
+                      slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                      error={Boolean(errors.valorMaoDeObra)}
+                      helperText={errors.valorMaoDeObra?.message}
+                    />
+                  )}
                 />
-                <TextField
-                  label="Desconto (R$)"
-                  type="number"
-                  fullWidth
-                  {...register('valorDesconto')}
+                <Controller
+                  name="valorDesconto"
+                  control={control}
+                  rules={{
+                    validate: (valor) => {
+                      const desconto = parsearMoedaParaNumero(valor);
+                      if (desconto < 0) return 'O desconto não pode ser negativo.';
+                      const maoDeObra = parsearMoedaParaNumero(getValues('valorMaoDeObra'));
+                      if (desconto > maoDeObra) {
+                        return 'O desconto não pode ser maior que o valor da mão de obra.';
+                      }
+                      return true;
+                    },
+                  }}
+                  render={({ field }) => (
+                    <TextField
+                      label="Desconto"
+                      fullWidth
+                      value={field.value}
+                      onChange={(e) => field.onChange(formatarMoedaInput(e.target.value))}
+                      onBlur={field.onBlur}
+                      inputRef={field.ref}
+                      slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                      error={Boolean(errors.valorDesconto)}
+                      helperText={errors.valorDesconto?.message}
+                    />
+                  )}
                 />
               </Stack>
+
+              <Box
+                sx={{
+                  p: 2,
+                  borderRadius: 1.5,
+                  bgcolor: TOKENS.bgCanvas,
+                  border: `1px solid ${TOKENS.borderSubtle}`,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 2,
+                }}
+              >
+                <Typography variant="body2" color="text.secondary" fontWeight={600}>
+                  Total Líquido do Orçamento
+                </Typography>
+                <Typography
+                  className="dado-tecnico"
+                  data-testid="total-liquido-orcamento"
+                  sx={{
+                    fontFamily: TOKENS.fontMono,
+                    fontWeight: 700,
+                    fontSize: '1.05rem',
+                    color: totalLiquidoOrcamento < 0 ? TOKENS.danger : TOKENS.accent,
+                  }}
+                >
+                  {formatarMoedaExibicao(totalLiquidoOrcamento)}
+                </Typography>
+              </Box>
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2.5 }}>
-            <Button onClick={() => setModalOrcamento(false)} color="inherit">Cancelar</Button>
+            <Button
+              onClick={() => {
+                setErroOrcamento('');
+                setModalOrcamento(false);
+              }}
+              color="inherit"
+            >
+              Cancelar
+            </Button>
             <Button type="submit" variant="contained" disabled={executandoAcao}>
               {executandoAcao ? <CircularProgress size={18} color="inherit" /> : 'Salvar Orçamento'}
             </Button>
