@@ -7,6 +7,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { OrdemServicoDetalhePage } from './OrdemServicoDetalhePage';
 import { temaCorporativo } from '../theme/temaCorporativo';
 import { ordemServicoService } from '../services/ordemServicoService';
+import { clienteService } from '../services/clienteService';
 
 describe('OrdemServicoDetalhePage (FRONT-09)', () => {
   beforeEach(() => {
@@ -218,10 +219,11 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('deve copiar link publico de acompanhamento e montar link do WhatsApp no detalhe da OS', async () => {
+  it('deve copiar link publico e abrir WhatsApp direto quando cliente ja possui telefone cadastrado', async () => {
     const user = userEvent.setup();
     const codigoPublico = '01950000-0000-7000-8000-000000000020';
     const writeTextMock = vi.fn().mockResolvedValueOnce();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
       configurable: true,
@@ -231,6 +233,7 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
       id: 20,
       codigoPublico,
       status: 'AGUARDANDO_APROVACAO',
+      clienteId: 55,
       nomeCliente: 'Fernanda Costa',
       marcaAparelho: 'Motorola',
       modeloAparelho: 'Edge 40',
@@ -240,6 +243,11 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
       valorDesconto: 0,
       valorTotal: 200,
       historico: [],
+    });
+    vi.spyOn(clienteService, 'buscarPorId').mockResolvedValueOnce({
+      id: 55,
+      nome: 'Fernanda Costa',
+      telefone: '(11) 98765-4321',
     });
 
     render(
@@ -264,9 +272,94 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
     });
     expect(await screen.findByText('Link de acompanhamento copiado!')).toBeInTheDocument();
 
-    const linkWhatsApp = screen.getByRole('link', { name: /enviar no whatsapp/i });
-    const href = linkWhatsApp.getAttribute('href') || '';
-    expect(href).toContain('https://wa.me/');
-    expect(decodeURIComponent(href)).toContain(`/acompanhar/${codigoPublico}`);
+    await user.click(screen.getByRole('button', { name: /enviar no whatsapp/i }));
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    });
+    const urlAberta = openSpy.mock.calls[0][0];
+    expect(urlAberta).toContain('https://wa.me/5511987654321?text=');
+    expect(decodeURIComponent(urlAberta)).toContain(`/acompanhar/${codigoPublico}`);
+  });
+
+  it('deve abrir modal para cadastrar telefone quando cliente nao tem WhatsApp e disparar abertura apos salvar (PORTAL-04)', async () => {
+    const user = userEvent.setup();
+    const codigoPublico = '01950000-0000-7000-8000-000000000021';
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    vi.spyOn(ordemServicoService, 'buscarDetalhe').mockResolvedValueOnce({
+      id: 21,
+      codigoPublico,
+      status: 'ABERTA',
+      clienteId: 88,
+      nomeCliente: 'Roberto Alves',
+      marcaAparelho: 'Xiaomi',
+      modeloAparelho: 'Redmi Note 13',
+      relatoCliente: 'Conector USB frouxo',
+      valorMaoDeObra: 0,
+      valorPecas: 0,
+      valorDesconto: 0,
+      valorTotal: 0,
+      historico: [],
+    });
+    vi.spyOn(clienteService, 'buscarPorId').mockResolvedValueOnce({
+      id: 88,
+      nome: 'Roberto Alves',
+      cpfCnpj: '123.456.789-00',
+      telefone: '',
+      email: 'roberto@email.com',
+      observacoes: 'Cliente VIP',
+    });
+    const atualizarSpy = vi.spyOn(clienteService, 'atualizar').mockResolvedValueOnce({
+      id: 88,
+      nome: 'Roberto Alves',
+      telefone: '(21) 99988-7766',
+    });
+
+    render(
+      <ThemeProvider theme={temaCorporativo}>
+        <MemoryRouter initialEntries={['/ordens-servico/21']}>
+          <AuthProvider
+            usuarioInicial={{ id: 1, nome: 'Atendente', email: 'atend@atlasos.com', perfil: 'ATENDENTE', nomeEmpresa: 'Loja A' }}
+          >
+            <Routes>
+              <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText('Ordem de Serviço #21')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /enviar no whatsapp/i }));
+
+    expect(await screen.findByText('Cadastrar Telefone do Cliente')).toBeInTheDocument();
+    const campoTelefone = screen.getByLabelText(/whatsapp \/ telefone com ddd/i);
+
+    await user.type(campoTelefone, '2199');
+    await user.click(screen.getByRole('button', { name: /salvar e enviar/i }));
+    expect(await screen.findByText(/informe um telefone válido com ddd/i)).toBeInTheDocument();
+    expect(atualizarSpy).not.toHaveBeenCalled();
+
+    await user.clear(campoTelefone);
+    await user.type(campoTelefone, '21999887766');
+    expect(campoTelefone).toHaveValue('(21) 99988-7766');
+
+    await user.click(screen.getByRole('button', { name: /salvar e enviar/i }));
+
+    await waitFor(() => {
+      expect(atualizarSpy).toHaveBeenCalledWith(88, {
+        nome: 'Roberto Alves',
+        cpfCnpj: '123.456.789-00',
+        telefone: '(21) 99988-7766',
+        email: 'roberto@email.com',
+        observacoes: 'Cliente VIP',
+      });
+    });
+
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(openSpy.mock.calls[0][0]).toContain('https://wa.me/5521999887766?text=');
+    expect(decodeURIComponent(openSpy.mock.calls[0][0])).toContain(`/acompanhar/${codigoPublico}`);
   });
 });

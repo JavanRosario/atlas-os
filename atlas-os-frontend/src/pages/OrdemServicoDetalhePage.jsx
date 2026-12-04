@@ -26,9 +26,17 @@ import WhatsApp from '@mui/icons-material/WhatsApp';
 import { ChecklistEntradaResumo } from '../components/ChecklistEntradaResumo';
 import { extrairProblemaApi } from '../api/apiClient';
 import { ordemServicoService } from '../services/ordemServicoService';
+import { clienteService } from '../services/clienteService';
 import { STATUS_OS_META } from './OrdensServicoPage';
 import { TOKENS } from '../theme/temaCorporativo';
 import { formatarMoedaExibicao, formatarMoedaInput, parsearMoedaParaNumero } from '../utils/moeda';
+import {
+  extrairDigitosTelefone,
+  formatarTelefoneBr,
+  montarMensagemOsWhatsApp,
+  montarUrlWhatsApp,
+  normalizarNumeroWhatsAppBr,
+} from '../utils/whatsapp';
 
 const formatarDataHora = (iso) => {
   if (!iso) return '—';
@@ -52,6 +60,12 @@ export function OrdemServicoDetalhePage() {
   const [erroOrcamento, setErroOrcamento] = useState('');
   const [modalConclusao, setModalConclusao] = useState(false);
   const [garantiaDias, setGarantiaDias] = useState('90');
+  const [consultandoWhatsApp, setConsultandoWhatsApp] = useState(false);
+  const [modalTelefoneWhatsApp, setModalTelefoneWhatsApp] = useState(false);
+  const [clienteWhatsApp, setClienteWhatsApp] = useState(null);
+  const [telefoneWhatsAppInput, setTelefoneWhatsAppInput] = useState('');
+  const [erroTelefoneWhatsApp, setErroTelefoneWhatsApp] = useState('');
+  const [salvandoTelefoneWhatsApp, setSalvandoTelefoneWhatsApp] = useState(false);
 
   const {
     control,
@@ -180,18 +194,87 @@ export function OrdemServicoDetalhePage() {
     }
   };
 
-  const montarUrlWhatsAppCliente = () => {
+  const abrirWhatsAppComTelefone = (telefone) => {
     const link = obterLinkAcompanhamento();
-    if (!link) return '';
-    const aparelho = [os.marcaAparelho, os.modeloAparelho].filter(Boolean).join(' ');
-    const mensagem = `Olá${os.nomeCliente ? `, ${os.nomeCliente.split(' ')[0]}` : ''}! Acompanhe sua Ordem de Serviço #${os.id}${aparelho ? ` (${aparelho})` : ''} pelo link: ${link}`;
-    const digitos = String(os.telefoneCliente || '').replace(/\D/g, '');
-    const destino = digitos
-      ? digitos.startsWith('55') && digitos.length >= 12
-        ? digitos
-        : `55${digitos}`
-      : '';
-    return `https://wa.me/${destino}?text=${encodeURIComponent(mensagem)}`;
+    if (!link) return;
+    const mensagem = montarMensagemOsWhatsApp(os, link);
+    const url = montarUrlWhatsApp(telefone, mensagem);
+    if (!url) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const iniciarEnvioWhatsApp = async () => {
+    const link = obterLinkAcompanhamento();
+    if (!link) return;
+    setErro('');
+    setConsultandoWhatsApp(true);
+    try {
+      let cliente = null;
+      if (os.clienteId) {
+        cliente = await clienteService.buscarPorId(os.clienteId);
+      }
+      const telefoneEncontrado = cliente?.telefone || os.telefoneCliente || '';
+      if (normalizarNumeroWhatsAppBr(telefoneEncontrado)) {
+        abrirWhatsAppComTelefone(telefoneEncontrado);
+        return;
+      }
+
+      setClienteWhatsApp(
+        cliente || {
+          id: os.clienteId,
+          nome: os.nomeCliente || '',
+          cpfCnpj: '',
+          email: '',
+          observacoes: '',
+        }
+      );
+      setTelefoneWhatsAppInput('');
+      setErroTelefoneWhatsApp('');
+      setModalTelefoneWhatsApp(true);
+    } catch (error) {
+      setErro(extrairProblemaApi(error).mensagem);
+    } finally {
+      setConsultandoWhatsApp(false);
+    }
+  };
+
+  const aoSalvarTelefoneEEnviarWhatsApp = async (evento) => {
+    evento.preventDefault();
+    const digitos = extrairDigitosTelefone(telefoneWhatsAppInput);
+    if (digitos.length < 10 || digitos.length > 11) {
+      setErroTelefoneWhatsApp('Informe um telefone válido com DDD (10 ou 11 dígitos).');
+      return;
+    }
+    if (!clienteWhatsApp?.id) {
+      setErroTelefoneWhatsApp('Cliente não vinculado a esta OS.');
+      return;
+    }
+
+    setSalvandoTelefoneWhatsApp(true);
+    setErroTelefoneWhatsApp('');
+    try {
+      const telefoneFormatado = formatarTelefoneBr(telefoneWhatsAppInput);
+      const atualizado = await clienteService.atualizar(clienteWhatsApp.id, {
+        nome: clienteWhatsApp.nome,
+        cpfCnpj: clienteWhatsApp.cpfCnpj || '',
+        telefone: telefoneFormatado,
+        email: clienteWhatsApp.email || '',
+        observacoes: clienteWhatsApp.observacoes || '',
+      });
+      const telefoneSalvo = atualizado?.telefone || telefoneFormatado;
+      setOs((anterior) => (anterior ? { ...anterior, telefoneCliente: telefoneSalvo } : anterior));
+      setModalTelefoneWhatsApp(false);
+      setSnackbar({
+        aberto: true,
+        mensagem: 'Telefone salvo! Abrindo conversa no WhatsApp...',
+        severidade: 'success',
+      });
+      abrirWhatsAppComTelefone(telefoneSalvo);
+    } catch (error) {
+      setErroTelefoneWhatsApp(extrairProblemaApi(error).mensagem);
+    } finally {
+      setSalvandoTelefoneWhatsApp(false);
+    }
   };
 
   if (carregando) {
@@ -244,14 +327,12 @@ export function OrdemServicoDetalhePage() {
                 Link de Acompanhamento
               </Button>
               <Button
-                component="a"
-                href={montarUrlWhatsAppCliente()}
-                target="_blank"
-                rel="noopener noreferrer"
                 variant="outlined"
                 color="success"
                 size="small"
-                startIcon={<WhatsApp fontSize="small" />}
+                disabled={consultandoWhatsApp}
+                startIcon={consultandoWhatsApp ? <CircularProgress size={14} color="inherit" /> : <WhatsApp fontSize="small" />}
+                onClick={iniciarEnvioWhatsApp}
               >
                 Enviar no WhatsApp
               </Button>
@@ -619,6 +700,57 @@ export function OrdemServicoDetalhePage() {
             </Button>
             <Button type="submit" variant="contained" disabled={executandoAcao}>
               {executandoAcao ? <CircularProgress size={18} color="inherit" /> : 'Salvar Orçamento'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      {/* Modal Telefone WhatsApp (PORTAL-04) */}
+      <Dialog
+        open={modalTelefoneWhatsApp}
+        onClose={() => !salvandoTelefoneWhatsApp && setModalTelefoneWhatsApp(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Cadastrar Telefone do Cliente</DialogTitle>
+        <form onSubmit={aoSalvarTelefoneEEnviarWhatsApp} noValidate>
+          <DialogContent>
+            <Stack spacing={2} sx={{ mt: 0.5 }}>
+              <Typography variant="body2" color="text.secondary">
+                <strong>{clienteWhatsApp?.nome || os.nomeCliente}</strong> ainda não possui um WhatsApp cadastrado.
+                Informe o número abaixo para salvar no cadastro e abrir a conversa automaticamente.
+              </Typography>
+              {erroTelefoneWhatsApp && <Alert severity="error">{erroTelefoneWhatsApp}</Alert>}
+              <TextField
+                label="WhatsApp / Telefone com DDD"
+                placeholder="(11) 99999-9999"
+                fullWidth
+                autoFocus
+                value={telefoneWhatsAppInput}
+                onChange={(e) => {
+                  setTelefoneWhatsAppInput(formatarTelefoneBr(e.target.value));
+                  if (erroTelefoneWhatsApp) setErroTelefoneWhatsApp('');
+                }}
+                slotProps={{ htmlInput: { inputMode: 'tel', maxLength: 15 } }}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5 }}>
+            <Button
+              onClick={() => setModalTelefoneWhatsApp(false)}
+              color="inherit"
+              disabled={salvandoTelefoneWhatsApp}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              color="success"
+              disabled={salvandoTelefoneWhatsApp}
+              startIcon={salvandoTelefoneWhatsApp ? <CircularProgress size={16} color="inherit" /> : <WhatsApp fontSize="small" />}
+            >
+              Salvar e Enviar
             </Button>
           </DialogActions>
         </form>
