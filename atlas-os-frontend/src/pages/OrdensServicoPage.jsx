@@ -24,6 +24,7 @@ import {
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import ViewKanbanOutlined from '@mui/icons-material/ViewKanbanOutlined';
 import ViewListOutlined from '@mui/icons-material/ViewListOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import { extrairProblemaApi } from '../api/apiClient';
 import { ordemServicoService } from '../services/ordemServicoService';
 import { TOKENS } from '../theme/temaCorporativo';
@@ -196,6 +197,7 @@ export function OrdensServicoPage() {
                   <TableCell>Status</TableCell>
                   <TableCell align="right">Total</TableCell>
                   <TableCell>Abertura</TableCell>
+                  <TableCell align="right">Ações</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -208,11 +210,12 @@ export function OrdensServicoPage() {
                       <TableCell><Skeleton variant="rounded" width={92} height={22} /></TableCell>
                       <TableCell align="right"><Skeleton variant="text" width={72} sx={{ ml: 'auto' }} /></TableCell>
                       <TableCell><Skeleton variant="text" width={70} /></TableCell>
+                      <TableCell align="right"><Skeleton variant="rounded" width={88} height={26} sx={{ ml: 'auto' }} /></TableCell>
                     </TableRow>
                   ))
                 ) : ordens.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                    <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                       <Typography variant="body2" color="text.secondary">
                         Nenhuma ordem de serviço encontrada.
                       </Typography>
@@ -240,6 +243,20 @@ export function OrdensServicoPage() {
                           {formatarMoeda(os.valorTotal)}
                         </TableCell>
                         <TableCell className="dado-tecnico">{formatarData(os.criadoEm)}</TableCell>
+                        <TableCell align="right">
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            startIcon={<VisibilityOutlined fontSize="small" />}
+                            aria-label={`Visualizar OS #${os.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/ordens-servico/${os.id}`);
+                            }}
+                          >
+                            Visualizar
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })
@@ -323,6 +340,21 @@ export function OrdensServicoPage() {
                           <Typography variant="caption" color="text.secondary">
                             {os.descricaoAparelho}
                           </Typography>
+                          <Box sx={{ pt: 0.75, display: 'flex', justifyContent: 'flex-end' }}>
+                            <Button
+                              size="small"
+                              variant="text"
+                              startIcon={<VisibilityOutlined fontSize="inherit" />}
+                              aria-label={`Visualizar OS #${os.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/ordens-servico/${os.id}`);
+                              }}
+                              sx={{ py: 0.25, px: 0.75, fontSize: '0.75rem' }}
+                            >
+                              Visualizar
+                            </Button>
+                          </Box>
                         </Stack>
                       </Paper>
                     ))
