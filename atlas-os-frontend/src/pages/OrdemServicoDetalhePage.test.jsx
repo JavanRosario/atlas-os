@@ -217,4 +217,56 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
     expect(screen.getByText('Valor mínimo não atingido.')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('deve copiar link publico de acompanhamento e montar link do WhatsApp no detalhe da OS', async () => {
+    const user = userEvent.setup();
+    const codigoPublico = '01950000-0000-7000-8000-000000000020';
+    const writeTextMock = vi.fn().mockResolvedValueOnce();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    vi.spyOn(ordemServicoService, 'buscarDetalhe').mockResolvedValueOnce({
+      id: 20,
+      codigoPublico,
+      status: 'AGUARDANDO_APROVACAO',
+      nomeCliente: 'Fernanda Costa',
+      marcaAparelho: 'Motorola',
+      modeloAparelho: 'Edge 40',
+      relatoCliente: 'Bateria descarregando rápido',
+      valorMaoDeObra: 200,
+      valorPecas: 0,
+      valorDesconto: 0,
+      valorTotal: 200,
+      historico: [],
+    });
+
+    render(
+      <ThemeProvider theme={temaCorporativo}>
+        <MemoryRouter initialEntries={['/ordens-servico/20']}>
+          <AuthProvider
+            usuarioInicial={{ id: 1, nome: 'Técnico', email: 'tec@atlasos.com', perfil: 'TECNICO', nomeEmpresa: 'Loja A' }}
+          >
+            <Routes>
+              <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText('Ordem de Serviço #20')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /link de acompanhamento/i }));
+    await waitFor(() => {
+      expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/acompanhar/${codigoPublico}`);
+    });
+    expect(await screen.findByText('Link de acompanhamento copiado!')).toBeInTheDocument();
+
+    const linkWhatsApp = screen.getByRole('link', { name: /enviar no whatsapp/i });
+    const href = linkWhatsApp.getAttribute('href') || '';
+    expect(href).toContain('https://wa.me/');
+    expect(decodeURIComponent(href)).toContain(`/acompanhar/${codigoPublico}`);
+  });
 });

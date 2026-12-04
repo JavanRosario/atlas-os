@@ -20,7 +20,9 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
+import WhatsApp from '@mui/icons-material/WhatsApp';
 import { ChecklistEntradaResumo } from '../components/ChecklistEntradaResumo';
 import { extrairProblemaApi } from '../api/apiClient';
 import { ordemServicoService } from '../services/ordemServicoService';
@@ -152,6 +154,46 @@ export function OrdemServicoDetalhePage() {
     }
   };
 
+  const obterLinkAcompanhamento = () =>
+    os?.codigoPublico ? `${window.location.origin}/acompanhar/${os.codigoPublico}` : '';
+
+  const copiarLinkAcompanhamento = async () => {
+    const link = obterLinkAcompanhamento();
+    if (!link) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+      } else {
+        throw new Error('Clipboard indisponível');
+      }
+      setSnackbar({
+        aberto: true,
+        mensagem: 'Link de acompanhamento copiado!',
+        severidade: 'success',
+      });
+    } catch {
+      setSnackbar({
+        aberto: true,
+        mensagem: `Copie o link: ${link}`,
+        severidade: 'info',
+      });
+    }
+  };
+
+  const montarUrlWhatsAppCliente = () => {
+    const link = obterLinkAcompanhamento();
+    if (!link) return '';
+    const aparelho = [os.marcaAparelho, os.modeloAparelho].filter(Boolean).join(' ');
+    const mensagem = `Olá${os.nomeCliente ? `, ${os.nomeCliente.split(' ')[0]}` : ''}! Acompanhe sua Ordem de Serviço #${os.id}${aparelho ? ` (${aparelho})` : ''} pelo link: ${link}`;
+    const digitos = String(os.telefoneCliente || '').replace(/\D/g, '');
+    const destino = digitos
+      ? digitos.startsWith('55') && digitos.length >= 12
+        ? digitos
+        : `55${digitos}`
+      : '';
+    return `https://wa.me/${destino}?text=${encodeURIComponent(mensagem)}`;
+  };
+
   if (carregando) {
     return (
       <Stack spacing={3}>
@@ -190,7 +232,31 @@ export function OrdemServicoDetalhePage() {
           </Typography>
         </Stack>
 
-        <Stack direction="row" spacing={1} flexWrap="wrap">
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          {os.codigoPublico && (
+            <>
+              <Button
+                variant="outlined"
+                size="small"
+                startIcon={<ContentCopyOutlined fontSize="small" />}
+                onClick={copiarLinkAcompanhamento}
+              >
+                Link de Acompanhamento
+              </Button>
+              <Button
+                component="a"
+                href={montarUrlWhatsAppCliente()}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="outlined"
+                color="success"
+                size="small"
+                startIcon={<WhatsApp fontSize="small" />}
+              >
+                Enviar no WhatsApp
+              </Button>
+            </>
+          )}
           <Button
             variant="outlined"
             size="small"
