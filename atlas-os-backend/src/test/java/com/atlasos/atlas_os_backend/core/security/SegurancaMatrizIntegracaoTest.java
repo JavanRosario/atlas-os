@@ -3,7 +3,7 @@ package com.atlasos.atlas_os_backend.core.security;
 import com.atlasos.atlas_os_backend.domain.model.Empresa;
 import com.atlasos.atlas_os_backend.domain.repository.EmpresaRepository;
 import com.atlasos.atlas_os_backend.core.security.SecurityAnnotations.CheckSecurity;
-import com.atlasos.atlas_os_backend.api.ApiBasePaths;
+import com.atlasos.atlas_os_backend.api.v1.ApiBasePaths;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -2,7 +2,7 @@ package com.atlasos.atlas_os_backend.infrastructure.service;
 
 import com.atlasos.atlas_os_backend.infrastructure.repository.spec.CelularSpecification;
 
-import com.atlasos.atlas_os_backend.api.dto.filter.CelularFiltro;
+import com.atlasos.atlas_os_backend.domain.filter.CelularFiltro;
 import com.atlasos.atlas_os_backend.domain.service.CelularQueryService;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import com.atlasos.atlas_os_backend.domain.exception.CelularNaoEncontradoException;

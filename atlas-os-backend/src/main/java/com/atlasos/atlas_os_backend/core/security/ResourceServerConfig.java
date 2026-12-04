@@ -1,7 +1,7 @@
 package com.atlasos.atlas_os_backend.core.security;
 
 import com.atlasos.atlas_os_backend.api.exceptionhandler.TipoProblema;
-import com.atlasos.atlas_os_backend.api.ApiBasePaths;
+import com.atlasos.atlas_os_backend.api.v1.ApiBasePaths;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;

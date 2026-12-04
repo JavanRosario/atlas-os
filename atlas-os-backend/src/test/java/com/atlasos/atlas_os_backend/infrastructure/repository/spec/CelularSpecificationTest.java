@@ -1,6 +1,6 @@
 package com.atlasos.atlas_os_backend.infrastructure.repository.spec;
 
-import com.atlasos.atlas_os_backend.api.dto.filter.CelularFiltro;
+import com.atlasos.atlas_os_backend.domain.filter.CelularFiltro;
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;

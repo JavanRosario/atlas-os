@@ -1,6 +1,6 @@
 package com.atlasos.atlas_os_backend.domain.service;
 
-import com.atlasos.atlas_os_backend.api.dto.filter.OrdemServicoFiltro;
+import com.atlasos.atlas_os_backend.domain.filter.OrdemServicoFiltro;
 
 import com.atlasos.atlas_os_backend.core.security.SecurityChecks;
 import com.atlasos.atlas_os_backend.domain.model.ChecklistEntrada;

@@ -1,6 +1,6 @@
 package com.atlasos.atlas_os_backend.infrastructure.repository.spec;
 
-import com.atlasos.atlas_os_backend.api.dto.filter.OrdemServicoFiltro;
+import com.atlasos.atlas_os_backend.domain.filter.OrdemServicoFiltro;
 import com.atlasos.atlas_os_backend.domain.model.OrdemServico;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
