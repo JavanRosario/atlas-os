@@ -9,6 +9,7 @@ import { temaCorporativo } from '../theme/temaCorporativo';
 import { clienteService } from '../services/clienteService';
 import { aparelhoService } from '../services/aparelhoService';
 import { celularService } from '../services/celularService';
+import { viaCepService } from '../services/viaCepService';
 
 function renderizarApp(rotaInicial = '/clientes', perfil = 'ATENDENTE') {
   return render(
@@ -133,5 +134,71 @@ describe('ClientesPage e ModalAparelhosCliente (CLI-03)', () => {
 
     expect(await screen.findByText('Apple iPhone 15 Pro')).toBeInTheDocument();
     expect(screen.getAllByText('Catálogo').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('deve preencher endereco automaticamente ao digitar CEP via ViaCEP e enviar no cadastro (CLI-06)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(clienteService, 'listar').mockResolvedValueOnce({
+      content: [],
+      totalElements: 0,
+      number: 0,
+      size: 10,
+    });
+    vi.spyOn(viaCepService, 'consultarCep').mockResolvedValueOnce({
+      cep: '01310-100',
+      logradouro: 'Avenida Paulista',
+      complemento: '',
+      bairro: 'Bela Vista',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    });
+    const cadastrarSpy = vi.spyOn(clienteService, 'cadastrar').mockResolvedValueOnce({
+      id: 22,
+      nome: 'Juliana Costa',
+      telefone: '(11) 99999-1234',
+      endereco: {
+        cep: '01310100',
+        logradouro: 'Avenida Paulista',
+        numero: '1000',
+        bairro: 'Bela Vista',
+        cidade: 'São Paulo',
+        uf: 'SP',
+      },
+    });
+
+    renderizarApp('/clientes', 'ATENDENTE');
+    expect(await screen.findByText('Nenhum cliente encontrado.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /novo cliente/i }));
+    await user.type(screen.getByLabelText(/^nome/i), 'Juliana Costa');
+    await user.type(screen.getByLabelText(/telefone/i), '(11) 99999-1234');
+    await user.type(screen.getByLabelText(/^cep/i), '01310100');
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/logradouro/i)).toHaveValue('Avenida Paulista');
+    });
+    expect(screen.getByLabelText(/bairro/i)).toHaveValue('Bela Vista');
+    expect(screen.getByLabelText(/cidade/i)).toHaveValue('São Paulo');
+    expect(screen.getByLabelText(/^uf/i)).toHaveValue('SP');
+
+    await user.type(screen.getByLabelText(/número/i), '1000');
+    await user.click(screen.getByRole('button', { name: /^salvar$/i }));
+
+    await waitFor(() => {
+      expect(cadastrarSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nome: 'Juliana Costa',
+          endereco: expect.objectContaining({
+            cep: '01310-100',
+            logradouro: 'Avenida Paulista',
+            numero: '1000',
+            bairro: 'Bela Vista',
+            cidade: 'São Paulo',
+            uf: 'SP',
+          }),
+        })
+      );
+    });
+    expect(await screen.findByText('São Paulo/SP')).toBeInTheDocument();
   });
 });

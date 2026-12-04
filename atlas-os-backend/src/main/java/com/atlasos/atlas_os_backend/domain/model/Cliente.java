@@ -1,6 +1,7 @@
 package com.atlasos.atlas_os_backend.domain.model;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
@@ -58,6 +59,9 @@ public class Cliente {
 
     @Column(name = "nm_observacoes", length = 500)
     private String observacoes;
+
+    @Embedded
+    private EnderecoCliente endereco;
 
     @CreatedDate
     @Column(name = "dt_criado_em", nullable = false, updatable = false)

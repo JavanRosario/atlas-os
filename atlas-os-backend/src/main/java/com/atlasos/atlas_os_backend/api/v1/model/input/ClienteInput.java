@@ -1,6 +1,7 @@
 package com.atlasos.atlas_os_backend.api.v1.model.input;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -28,8 +29,16 @@ public record ClienteInput(
 
         @Schema(description = "Observações adicionais (opcional)", example = "Prefere contato via WhatsApp")
         @Size(max = 500, message = "Observações devem ter no máximo 500 caracteres.")
-        String observacoes
+        String observacoes,
+
+        @Schema(description = "Endereço completo do cliente (opcional)")
+        @Valid
+        EnderecoClienteInput endereco
 ) {
+    public ClienteInput(String nome, String cpfCnpj, String telefone, String email, String observacoes) {
+        this(nome, cpfCnpj, telefone, email, observacoes, null);
+    }
+
     @Override
     public String toString() {
         return "ClienteInput[protegido]";

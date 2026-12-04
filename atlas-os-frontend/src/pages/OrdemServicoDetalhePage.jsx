@@ -260,6 +260,7 @@ export function OrdemServicoDetalhePage() {
         telefone: telefoneFormatado,
         email: clienteWhatsApp.email || '',
         observacoes: clienteWhatsApp.observacoes || '',
+        endereco: clienteWhatsApp.endereco || null,
       });
       const telefoneSalvo = atualizado?.telefone || telefoneFormatado;
       setOs((anterior) => (anterior ? { ...anterior, telefoneCliente: telefoneSalvo } : anterior));

@@ -353,6 +353,7 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
         telefone: '(21) 99988-7766',
         email: 'roberto@email.com',
         observacoes: 'Cliente VIP',
+        endereco: null,
       });
     });
 
