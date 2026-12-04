@@ -1,6 +1,6 @@
 package com.atlasos.atlas_os_backend.utils;
 
-import com.atlasos.atlas_os_backend.domain.model.celular.Celular;
+import com.atlasos.atlas_os_backend.domain.model.Celular;
 
 import java.time.LocalDate;
 

@@ -1,0 +1,11 @@
+package com.atlasos.atlas_os_backend.domain.exception;
+
+import com.atlasos.atlas_os_backend.domain.model.Aparelho;
+
+
+public class AparelhoNaoEncontradoException extends EntidadeNaoEncontradaException {
+
+    public AparelhoNaoEncontradoException(Long aparelhoId) {
+        super("Aparelho não encontrado para o identificador informado.");
+    }
+}
