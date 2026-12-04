@@ -1,25 +1,27 @@
-name: CI - Validação de Pull Request
+name: CI - Pós-Merge (Main)
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-    branches:
-      - main
-    paths:
-      - 'atlas-os-backend/**'
-      - '.github/workflows/ci-pr.yml'
+  push:
+    branches: [main]
 
-defaults:
-  run:
-    working-directory: atlas-os-backend
+concurrency:
+  group: pos-merge-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
+  backend-package:
+    name: Backend Verify & Package (Java 25)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atlas-os-backend
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_DB: BD_atlas_os
           POSTGRES_USER: postgres
@@ -27,22 +29,53 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d BD_atlas_os"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     steps:
-      - name: Checkout do código do PR
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configurar Java 17
+      - name: Configurar Java 25 (Temurin)
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'maven'
+          distribution: temurin
+          java-version: '25'
+          cache: maven
           cache-dependency-path: atlas-os-backend/pom.xml
 
-      - name: Compilar e Validar Projeto
-        run: mvn clean verify
+      - name: Validar testes e empacotar artefato
+        run: ./mvnw --batch-mode clean verify
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/BD_atlas_os
+          SPRING_DATASOURCE_USERNAME: postgres
+          SPRING_DATASOURCE_PASSWORD: postgres
+          ATLAS_JWT_SECRET: ci-test-secret-key-atlas-os-minimum-32-bytes-hs256
+
+  frontend-build:
+    name: Frontend Test & Build (Node 22)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atlas-os-frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: atlas-os-frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar testes e gerar build
+        run: |
+          npm run test:ci
+          npm run build

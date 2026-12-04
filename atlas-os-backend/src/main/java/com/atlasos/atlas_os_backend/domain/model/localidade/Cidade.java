@@ -31,6 +31,7 @@ public class Cidade {
     @Column(name = "cd_cidade")
     private Long id;
 
+    @Column(name = "nm_nome", length = 155)
     private String nome;
 
     @ManyToOne(fetch = FetchType.LAZY)

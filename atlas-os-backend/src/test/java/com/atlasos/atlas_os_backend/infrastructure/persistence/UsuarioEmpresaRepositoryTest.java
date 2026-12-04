@@ -86,6 +86,7 @@ class UsuarioEmpresaRepositoryTest {
                     "nm_nome_fantasia",
                     "nm_cnpj",
                     "nm_telefone",
+                    "nm_logo_url",
                     "bo_assinatura",
                     "dt_validade"
             );

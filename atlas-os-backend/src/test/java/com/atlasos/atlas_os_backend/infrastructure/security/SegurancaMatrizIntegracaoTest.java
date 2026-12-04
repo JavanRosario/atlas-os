@@ -34,6 +34,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -79,10 +80,10 @@ class SegurancaMatrizIntegracaoTest {
                 .build();
 
         empresaRepository.deleteAll();
-        empresaAtiva = salvarEmpresa("Empresa A Ativa", true, Instant.now().plus(30, ChronoUnit.DAYS));
-        empresaB = salvarEmpresa("Empresa B Ativa", true, Instant.now().plus(30, ChronoUnit.DAYS));
-        empresaVencida = salvarEmpresa("Empresa Vencida", true, Instant.now().minus(1, ChronoUnit.DAYS));
-        empresaInativa = salvarEmpresa("Empresa Inativa", false, Instant.now().plus(30, ChronoUnit.DAYS));
+        empresaAtiva = salvarEmpresa("Empresa A Ativa", "11111111000101", true, Instant.now().plus(30, ChronoUnit.DAYS));
+        empresaB = salvarEmpresa("Empresa B Ativa", "22222222000102", true, Instant.now().plus(30, ChronoUnit.DAYS));
+        empresaVencida = salvarEmpresa("Empresa Vencida", "33333333000103", true, Instant.now().minus(1, ChronoUnit.DAYS));
+        empresaInativa = salvarEmpresa("Empresa Inativa", "44444444000104", false, Instant.now().plus(30, ChronoUnit.DAYS));
     }
 
     @Test
@@ -184,6 +185,22 @@ class SegurancaMatrizIntegracaoTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("CORS: deve aceitar preflight da origem permitida e bloquear origem nao autorizada")
+    void deveValidarPoliticaCors() throws Exception {
+        mockMvc.perform(options(ApiBasePaths.AUTH_ROOT + "/login")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"));
+
+        mockMvc.perform(options(ApiBasePaths.AUTH_ROOT + "/login")
+                        .header(HttpHeaders.ORIGIN, "https://origem-nao-autorizada.example.com")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
     private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor jwtUsuario(
             String sub,
             Long empresaId,
@@ -201,10 +218,10 @@ class SegurancaMatrizIntegracaoTest {
                 .authorities(new SimpleGrantedAuthority(role));
     }
 
-    private Empresa salvarEmpresa(String nome, boolean ativa, Instant validade) {
+    private Empresa salvarEmpresa(String nome, String cnpj, boolean ativa, Instant validade) {
         Empresa empresa = new Empresa();
         empresa.setNomeFantasia(nome);
-        empresa.setCnpj("12345678000199");
+        empresa.setCnpj(cnpj);
         empresa.setTelefone("999999999");
         empresa.setStatusAssinatura(ativa);
         empresa.setValidade(validade);

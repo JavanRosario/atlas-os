@@ -33,11 +33,14 @@ public class Empresa {
     @Column(name = "nm_nome_fantasia", length = 155)
     private String nomeFantasia;
 
-    @Column(name = "nm_cnpj", length = 14)
+    @Column(name = "nm_cnpj", unique = true, length = 14)
     private String cnpj;
 
-    @Column(name = "nm_telefone", length = 9)
+    @Column(name = "nm_telefone", length = 20)
     private String telefone;
+
+    @Column(name = "nm_logo_url", length = 500)
+    private String logoUrl;
 
     @Column(name = "bo_assinatura")
     private boolean statusAssinatura;

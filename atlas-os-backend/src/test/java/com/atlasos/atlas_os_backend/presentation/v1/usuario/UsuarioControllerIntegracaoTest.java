@@ -80,8 +80,8 @@ class UsuarioControllerIntegracaoTest {
         usuarioRepository.deleteAll();
         empresaRepository.deleteAll();
 
-        empresaA = salvarEmpresa("Assistencia A");
-        empresaB = salvarEmpresa("Assistencia B");
+        empresaA = salvarEmpresa("Assistencia A", "11111111000101");
+        empresaB = salvarEmpresa("Assistencia B", "22222222000102");
 
         gerenteA = salvarUsuario("Gerente A", "gerente.a@atlasos.com", "SenhaGerente1!", PerfilUsuario.GERENTE, empresaA);
         tecnicoA = salvarUsuario("Tecnico A", "tecnico.a@atlasos.com", "SenhaTecnico1!", PerfilUsuario.TECNICO, empresaA);
@@ -229,10 +229,10 @@ class UsuarioControllerIntegracaoTest {
                 .authorities(new SimpleGrantedAuthority(role));
     }
 
-    private Empresa salvarEmpresa(String nome) {
+    private Empresa salvarEmpresa(String nome, String cnpj) {
         Empresa e = new Empresa();
         e.setNomeFantasia(nome);
-        e.setCnpj("12345678000199");
+        e.setCnpj(cnpj);
         e.setTelefone("999999999");
         e.setStatusAssinatura(true);
         e.setValidade(Instant.now().plus(30, ChronoUnit.DAYS));

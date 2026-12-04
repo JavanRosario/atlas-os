@@ -1,0 +1,13 @@
+spring:
+  profiles:
+    default: development
+    group:
+      development:
+        - base
+        - development-env
+      docker:
+        - base
+        - docker-env
+      production:
+        - base
+        - production-env

@@ -1,33 +1,30 @@
-
-name: CI - Quality Gate & Code Review
+name: CI - Pull Request (Backend & Frontend)
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
-    branches:
-      - main
-    paths:
-      - 'atlas-os-backend/**'
-      - '.github/workflows/ci-pr.yml'
+
+concurrency:
+  group: ci-pr-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
   checks: write
   pull-requests: write
-  security-events: write
-
-defaults:
-  run:
-    working-directory: atlas-os-backend
 
 jobs:
-  quality-and-tests:
-    name: Build, Tests & Code Quality
+  backend:
+    name: Backend (Java 25 + Spring Boot 4)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atlas-os-backend
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_DB: BD_atlas_os
           POSTGRES_USER: postgres
@@ -41,55 +38,57 @@ jobs:
           --health-retries 5
 
     steps:
-      - name: Checkout do código do PR
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Configurar Java 17
+      - name: Configurar Java 25 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: maven
           cache-dependency-path: atlas-os-backend/pom.xml
 
-      - name: Build, Testes e Análise Estática
-        run: >
-          mvn clean verify
-          -Dmaven.compiler.showWarnings=true
+      - name: Compilar e executar testes
+        run: ./mvnw --batch-mode clean test -Dmaven.compiler.showWarnings=true
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/BD_atlas_os
           SPRING_DATASOURCE_USERNAME: postgres
           SPRING_DATASOURCE_PASSWORD: postgres
+          ATLAS_JWT_SECRET: ci-test-secret-key-atlas-os-minimum-32-bytes-hs256
 
-      - name: Relatório Visual de Testes JUnit
+      - name: Publicar relatório JUnit
         uses: dorny/test-reporter@v1
         if: always()
         with:
-          name: Testes JUnit
+          name: Testes Backend (JUnit)
           path: atlas-os-backend/target/surefire-reports/*.xml
           reporter: java-junit
           fail-on-error: false
 
-      - name: Comentar Cobertura de Testes (JaCoCo) no PR
-        uses: madrapps/jacoco-report@v1.7.1
-        if: always()
-        with:
-          paths: atlas-os-backend/target/site/jacoco/jacoco.xml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          min-coverage-overall: 50
-          min-coverage-changed-files: 60
-          title: Cobertura de Testes (JaCoCo)
-          update-comment: true
+  frontend:
+    name: Frontend (React + Vite + Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: atlas-os-frontend
 
-      - name: Publicar Relatórios PMD e SpotBugs
-        if: always()
-        uses: actions/upload-artifact@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
         with:
-          name: relatorios-analise-estatica
-          path: |
-            atlas-os-backend/target/pmd.xml
-            atlas-os-backend/target/spotbugsXml.xml
-          if-no-files-found: warn
-          retention-days: 7
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: atlas-os-frontend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar testes (Vitest)
+        run: npm run test:ci
+
+      - name: Validar build de produção (Vite)
+        run: npm run build

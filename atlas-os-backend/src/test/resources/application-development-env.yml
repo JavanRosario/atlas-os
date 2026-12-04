@@ -1,0 +1,12 @@
+spring:
+  flyway:
+    locations: classpath:db/migration
+
+atlas:
+  security:
+    jwt:
+      issuer: atlas-os-api-test
+      secret-key: chave-exclusiva-de-testes-automatizados-atlas-os-2026-hs256
+      access-token-expiration: PT15M
+      refresh-token-expiration: P7D
+      reset-token-expiration: PT30M

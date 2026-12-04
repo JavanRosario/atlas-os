@@ -22,9 +22,9 @@ public class Estado {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    @Column(name = "estado_id")
+    @Column(name = "cd_estado")
     private Long id;
 
-    @Column(nullable = false)
+    @Column(name = "nm_nome", length = 155)
     private String nome;
 }
