@@ -13,6 +13,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -265,6 +267,91 @@ class CadastroClienteServiceTest {
             ))
                     .isInstanceOf(AccessDeniedException.class);
 
+            verify(clienteRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Avaliação interna do cliente (CLI-07)")
+    class AtualizarAvaliacao {
+
+        @ParameterizedTest
+        @ValueSource(ints = {1, 3, 5})
+        @DisplayName("deve atualizar avaliação interna quando nota estiver entre 1 e 5 e normalizar observação")
+        void deveAtualizarAvaliacao_QuandoNotaValidaEntreUmECinco(int nota) {
+            Cliente existente = ClienteTestDataBuilder.umClientePadrao()
+                    .comId(5L)
+                    .comEmpresaId(10L)
+                    .construir();
+
+            when(securityChecks.getEmpresaId()).thenReturn(10L);
+            when(clienteRepository.findByIdAndEmpresaId(5L, 10L)).thenReturn(Optional.of(existente));
+            when(clienteRepository.save(existente)).thenReturn(existente);
+
+            Cliente atualizado = service.atualizarAvaliacao(5L, nota, "  Cliente recorrente  ");
+
+            assertThat(atualizado.getAvaliacaoGeral()).isEqualTo(nota);
+            assertThat(atualizado.getObservacaoAvaliacao()).isEqualTo("Cliente recorrente");
+            verify(clienteRepository).save(existente);
+        }
+
+        @Test
+        @DisplayName("deve limpar avaliação e observação quando nota for nula e observação estiver em branco")
+        void deveLimparAvaliacao_QuandoNotaNulaEObservacaoEmBranco() {
+            Cliente existente = ClienteTestDataBuilder.umClientePadrao()
+                    .comId(5L)
+                    .comEmpresaId(10L)
+                    .comAvaliacaoGeral(4)
+                    .comObservacaoAvaliacao("Observação antiga")
+                    .construir();
+
+            when(securityChecks.getEmpresaId()).thenReturn(10L);
+            when(clienteRepository.findByIdAndEmpresaId(5L, 10L)).thenReturn(Optional.of(existente));
+            when(clienteRepository.save(existente)).thenReturn(existente);
+
+            Cliente atualizado = service.atualizarAvaliacao(5L, null, "   ");
+
+            assertThat(atualizado.getAvaliacaoGeral()).isNull();
+            assertThat(atualizado.getObservacaoAvaliacao()).isNull();
+            verify(clienteRepository).save(existente);
+        }
+
+        @ParameterizedTest
+        @ValueSource(ints = {-1, 0, 6})
+        @DisplayName("deve lançar NegocioException quando avaliação estiver fora de 1..5 sem persistir")
+        void deveLancarNegocioException_QuandoAvaliacaoForaDeUmACinco(int notaInvalida) {
+            when(securityChecks.getEmpresaId()).thenReturn(10L);
+
+            assertThatThrownBy(() -> service.atualizarAvaliacao(5L, notaInvalida, "Obs"))
+                    .isInstanceOf(NegocioException.class)
+                    .hasMessageContaining("1 e 5 estrelas");
+
+            verify(clienteRepository, never()).findByIdAndEmpresaId(any(), any());
+            verify(clienteRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("deve lançar ClienteNaoEncontradoException ao tentar avaliar cliente de outra empresa")
+        void deveLancarClienteNaoEncontradoException_QuandoAvaliarClienteCrossTenant() {
+            when(securityChecks.getEmpresaId()).thenReturn(20L);
+            when(clienteRepository.findByIdAndEmpresaId(5L, 20L)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.atualizarAvaliacao(5L, 5, "Tentativa indevida"))
+                    .isInstanceOf(ClienteNaoEncontradoException.class);
+
+            verify(clienteRepository).findByIdAndEmpresaId(5L, 20L);
+            verify(clienteRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("deve lançar AccessDeniedException ao avaliar cliente sem empresaId vinculado")
+        void deveLancarAccessDeniedException_QuandoAvaliarSemEmpresaId() {
+            when(securityChecks.getEmpresaId()).thenReturn(null);
+
+            assertThatThrownBy(() -> service.atualizarAvaliacao(5L, 5, "Obs"))
+                    .isInstanceOf(AccessDeniedException.class);
+
+            verify(clienteRepository, never()).findByIdAndEmpresaId(any(), any());
             verify(clienteRepository, never()).save(any());
         }
     }

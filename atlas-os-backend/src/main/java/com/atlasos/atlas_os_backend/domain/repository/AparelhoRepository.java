@@ -1,7 +1,6 @@
 package com.atlasos.atlas_os_backend.domain.repository;
 
 import com.atlasos.atlas_os_backend.domain.model.Aparelho;
-import com.atlasos.atlas_os_backend.domain.model.Cliente;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,4 +15,6 @@ public interface AparelhoRepository extends JpaRepository<Aparelho, Long> {
 
     @EntityGraph(attributePaths = {"cliente", "celularCatalogo"})
     List<Aparelho> findAllByClienteIdAndEmpresaIdOrderByIdDesc(Long clienteId, Long empresaId);
+
+    long countByClienteIdAndEmpresaId(Long clienteId, Long empresaId);
 }

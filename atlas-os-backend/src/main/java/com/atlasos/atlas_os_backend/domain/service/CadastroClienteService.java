@@ -113,6 +113,22 @@ public class CadastroClienteService {
         return atualizado;
     }
 
+    @Transactional
+    public Cliente atualizarAvaliacao(Long clienteId, Integer avaliacaoGeral, String observacaoAvaliacao) {
+        Long empresaId = exigirEmpresa();
+        if (avaliacaoGeral != null && (avaliacaoGeral < 1 || avaliacaoGeral > 5)) {
+            throw new NegocioException("A avaliação geral do cliente deve estar entre 1 e 5 estrelas.");
+        }
+        Cliente cliente = buscarOuFalhar(clienteId);
+        cliente.setAvaliacaoGeral(avaliacaoGeral);
+        cliente.setObservacaoAvaliacao(normalizarTextoOpcional(observacaoAvaliacao));
+
+        Cliente atualizado = clienteRepository.save(cliente);
+        log.info("Avaliação interna de cliente atualizada: clienteId={} empresaId={} estrelas={}",
+                atualizado.getId(), empresaId, avaliacaoGeral);
+        return atualizado;
+    }
+
     private EnderecoCliente normalizarEndereco(EnderecoCliente endereco) {
         if (endereco == null || endereco.estaVazio()) {
             return null;

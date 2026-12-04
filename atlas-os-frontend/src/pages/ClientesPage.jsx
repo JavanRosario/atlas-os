@@ -29,13 +29,18 @@ import {
 } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
+import InsightsOutlined from '@mui/icons-material/InsightsOutlined';
 import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
+import StarRounded from '@mui/icons-material/StarRounded';
+import WhatsApp from '@mui/icons-material/WhatsApp';
 import { extrairProblemaApi } from '../api/apiClient';
+import { DrawerPerfilCliente360 } from '../components/DrawerPerfilCliente360';
 import { ModalAparelhosCliente } from '../components/ModalAparelhosCliente';
 import { clienteService } from '../services/clienteService';
 import { formatarCep, viaCepService } from '../services/viaCepService';
+import { montarUrlWhatsApp } from '../utils/whatsapp';
 
 const VALORES_INICIAIS = {
   nome: '',
@@ -68,6 +73,7 @@ export function ClientesPage() {
   const [erroCep, setErroCep] = useState('');
 
   const [clienteAparelhos, setClienteAparelhos] = useState(null);
+  const [clientePerfil360, setClientePerfil360] = useState(null);
   const [snackbar, setSnackbar] = useState({ aberto: false, mensagem: '', severidade: 'success' });
 
   const {
@@ -285,12 +291,24 @@ export function ClientesPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                clientes.map((c) => (
+                clientes.map((c) => {
+                  const urlWhatsApp = montarUrlWhatsApp(c.telefone);
+                  return (
                   <TableRow key={c.id} hover>
                     <TableCell>
-                      <Typography variant="body2" fontWeight={500}>
-                        {c.nome}
-                      </Typography>
+                      <Stack direction="row" spacing={0.75} alignItems="center">
+                        <Typography variant="body2" fontWeight={500}>
+                          {c.nome}
+                        </Typography>
+                        {c.avaliacaoGeral && (
+                          <Stack direction="row" spacing={0.25} alignItems="center" sx={{ color: 'warning.main' }}>
+                            <StarRounded sx={{ fontSize: 15 }} />
+                            <Typography variant="caption" fontWeight={700}>
+                              {c.avaliacaoGeral}
+                            </Typography>
+                          </Stack>
+                        )}
+                      </Stack>
                       {c.endereco?.cidade && (
                         <Typography variant="caption" color="text.secondary">
                           {c.endereco.cidade}{c.endereco.uf ? `/${c.endereco.uf}` : ''}
@@ -298,9 +316,38 @@ export function ClientesPage() {
                       )}
                     </TableCell>
                     <TableCell className="dado-tecnico">{c.cpfCnpj || '—'}</TableCell>
-                    <TableCell className="dado-tecnico">{c.telefone}</TableCell>
+                    <TableCell className="dado-tecnico">
+                      <Stack direction="row" spacing={0.5} alignItems="center">
+                        <span>{c.telefone}</span>
+                        {urlWhatsApp && (
+                          <Tooltip title={`Abrir WhatsApp de ${c.nome}`}>
+                            <IconButton
+                              component="a"
+                              href={urlWhatsApp}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`WhatsApp de ${c.nome}`}
+                              size="small"
+                              color="success"
+                            >
+                              <WhatsApp fontSize="inherit" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </Stack>
+                    </TableCell>
                     <TableCell>{c.email || '—'}</TableCell>
                     <TableCell align="right">
+                      <Tooltip title="Perfil 360° e histórico de OS">
+                        <IconButton
+                          aria-label={`Perfil 360 de ${c.nome}`}
+                          size="small"
+                          color="info"
+                          onClick={() => setClientePerfil360(c)}
+                        >
+                          <InsightsOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Gerenciar aparelhos">
                         <IconButton
                           aria-label={`Aparelhos de ${c.nome}`}
@@ -322,7 +369,8 @@ export function ClientesPage() {
                       </Tooltip>
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -536,6 +584,17 @@ export function ClientesPage() {
         cliente={clienteAparelhos}
         aberto={Boolean(clienteAparelhos)}
         aoFechar={() => setClienteAparelhos(null)}
+        aoNotificar={(mensagem) => setSnackbar({ aberto: true, mensagem, severidade: 'success' })}
+      />
+
+      <DrawerPerfilCliente360
+        cliente={clientePerfil360}
+        aberto={Boolean(clientePerfil360)}
+        aoFechar={() => setClientePerfil360(null)}
+        aoAtualizarCliente={(atualizado) => {
+          setClientes((prev) => prev.map((c) => (c.id === atualizado.id ? atualizado : c)));
+          setClientePerfil360(atualizado);
+        }}
         aoNotificar={(mensagem) => setSnackbar({ aberto: true, mensagem, severidade: 'success' })}
       />
 
