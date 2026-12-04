@@ -245,5 +245,64 @@ class CelularQueryServiceImplTest {
             assertThat(specificationCaptor.getValue()).isNotNull();
             verifyNoMoreInteractions(celularRepository);
         }
+
+        @Test
+        @DisplayName("Deve delegar Specification e Pageable quando filtro possui anoLancamentoMinimo e lancamentosRecentes")
+        void deveDelegarSpecificationEPageable_QuandoFiltroCompleto() {
+            CelularFiltro filtro = new CelularFiltro("Samsung", 2023, Boolean.TRUE);
+            Pageable pageable = PageRequest.of(0, 10);
+            Celular samsung = CelularTestDataBuilder.umCelularSamsung().construir();
+            Page<Celular> paginaEsperada = new PageImpl<>(List.of(samsung), pageable, 1);
+
+            when(celularRepository.findAll(ArgumentMatchers.<Specification<Celular>>any(), eq(pageable)))
+                    .thenReturn(paginaEsperada);
+
+            Page<Celular> resultado = celularQueryService.buscarPaginado(filtro, pageable);
+
+            assertThat(resultado)
+                    .isNotNull()
+                    .isEqualTo(paginaEsperada);
+            assertThat(resultado.getContent()).containsExactly(samsung);
+
+            verify(celularRepository).findAll(specificationCaptor.capture(), eq(pageable));
+            assertThat(specificationCaptor.getValue()).isNotNull();
+            verifyNoMoreInteractions(celularRepository);
+        }
+    }
+
+    @Nested
+    @DisplayName("listarMarcas")
+    class ListarMarcas {
+
+        @Test
+        @DisplayName("Deve delegar para CelularRepository.listarFabricantesDistintos e retornar marcas ordenadas")
+        void deveDelegarParaListarFabricantesDistintosERetornarMarcas() {
+            List<String> marcasEsperadas = List.of("Apple", "Motorola", "Samsung");
+            when(celularRepository.listarFabricantesDistintos()).thenReturn(marcasEsperadas);
+
+            List<String> resultado = celularQueryService.listarMarcas();
+
+            assertThat(resultado)
+                    .isNotNull()
+                    .containsExactly("Apple", "Motorola", "Samsung");
+
+            verify(celularRepository).listarFabricantesDistintos();
+            verifyNoMoreInteractions(celularRepository);
+        }
+
+        @Test
+        @DisplayName("Deve retornar lista vazia e nunca nula quando repositório não possuir fabricantes")
+        void deveRetornarListaVazia_QuandoNaoHouverFabricantes() {
+            when(celularRepository.listarFabricantesDistintos()).thenReturn(List.of());
+
+            List<String> resultado = celularQueryService.listarMarcas();
+
+            assertThat(resultado)
+                    .isNotNull()
+                    .isEmpty();
+
+            verify(celularRepository).listarFabricantesDistintos();
+            verifyNoMoreInteractions(celularRepository);
+        }
     }
 }

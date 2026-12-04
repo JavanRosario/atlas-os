@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
 import { AppRoutes } from '../App';
@@ -7,18 +8,21 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { temaCorporativo } from '../theme/temaCorporativo';
 import { celularService } from '../services/celularService';
 
-describe('CelularesPage (FRONT-06)', () => {
+describe('CelularesPage (FRONT-06 / CAT-01)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('deve listar modelos do catálogo global de celulares com especificações técnicas', async () => {
-    vi.spyOn(celularService, 'listarPaginado').mockResolvedValueOnce({
+  it('deve listar modelos, carregar marcas dinamicas e filtrar por marca e lancamentos recentes', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(celularService, 'listarMarcas').mockResolvedValueOnce(['Apple', 'Samsung', 'Xiaomi']);
+    const listarSpy = vi.spyOn(celularService, 'listarPaginado').mockResolvedValue({
       content: [
         {
           id: 1,
           fabricante: 'Apple',
           modelo: 'iPhone 15 Pro Max',
+          dataLancamento: '2023-09-22',
           memoriaRam: 8,
           armazenamento: 256,
           conectorDeCarga: 'USB Type-C 3.0',
@@ -53,5 +57,25 @@ describe('CelularesPage (FRONT-06)', () => {
     expect(screen.getByText('Apple')).toBeInTheDocument();
     expect(screen.getByText('8GB / 256GB')).toBeInTheDocument();
     expect(screen.getAllByText('5G').length).toBeGreaterThanOrEqual(2);
+
+    // Seleciona marca no Autocomplete
+    const campoMarca = screen.getByLabelText(/marca \/ fabricante/i);
+    await user.click(campoMarca);
+    const opcaoSamsung = await screen.findByRole('option', { name: 'Samsung' });
+    await user.click(opcaoSamsung);
+
+    await waitFor(() => {
+      expect(listarSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ fabricante: 'Samsung', lancamentosRecentes: false, page: 0 })
+      );
+    });
+
+    // Ativa chip Lançamentos recentes
+    await user.click(screen.getByRole('button', { name: /lançamentos recentes/i }));
+    await waitFor(() => {
+      expect(listarSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ fabricante: 'Samsung', lancamentosRecentes: true, page: 0 })
+      );
+    });
   });
 });

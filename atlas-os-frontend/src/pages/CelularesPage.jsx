@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Autocomplete,
   Box,
   Chip,
-  InputAdornment,
   Paper,
   Skeleton,
   Stack,
@@ -17,25 +17,43 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import SearchOutlined from '@mui/icons-material/SearchOutlined';
+import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import { extrairProblemaApi } from '../api/apiClient';
 import { celularService } from '../services/celularService';
 
 export function CelularesPage() {
   const [celulares, setCelulares] = useState([]);
+  const [marcas, setMarcas] = useState([]);
   const [totalElementos, setTotalElementos] = useState(0);
   const [pagina, setPagina] = useState(0);
   const [tamanhoPagina, setTamanhoPagina] = useState(10);
   const [fabricante, setFabricante] = useState('');
+  const [lancamentosRecentes, setLancamentosRecentes] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState('');
 
-  const carregar = useCallback(async (fabAtual, pageAtual, sizeAtual) => {
+  useEffect(() => {
+    let ativo = true;
+    celularService
+      .listarMarcas()
+      .then((lista) => {
+        if (ativo) setMarcas(lista);
+      })
+      .catch(() => {
+        if (ativo) setMarcas([]);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  const carregar = useCallback(async (fabAtual, recentesAtual, pageAtual, sizeAtual) => {
     setCarregando(true);
     setErroLista('');
     try {
       const resp = await celularService.listarPaginado({
         fabricante: fabAtual,
+        lancamentosRecentes: recentesAtual,
         page: pageAtual,
         size: sizeAtual,
       });
@@ -49,8 +67,8 @@ export function CelularesPage() {
   }, []);
 
   useEffect(() => {
-    carregar(fabricante, pagina, tamanhoPagina);
-  }, [fabricante, pagina, tamanhoPagina, carregar]);
+    carregar(fabricante, lancamentosRecentes, pagina, tamanhoPagina);
+  }, [fabricante, lancamentosRecentes, pagina, tamanhoPagina, carregar]);
 
   return (
     <Stack spacing={3}>
@@ -63,25 +81,64 @@ export function CelularesPage() {
         </Typography>
       </Box>
 
-      <TextField
-        placeholder="Filtrar por fabricante (ex.: Apple, Samsung, Xiaomi)..."
-        size="small"
-        value={fabricante}
-        onChange={(e) => {
-          setFabricante(e.target.value);
-          setPagina(0);
-        }}
-        sx={{ maxWidth: 420, bgcolor: 'background.paper' }}
-        slotProps={{
-          input: {
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchOutlined fontSize="small" color="action" />
-              </InputAdornment>
-            ),
-          },
-        }}
-      />
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} flexWrap="wrap" useFlexGap>
+        <Autocomplete
+          freeSolo
+          options={marcas}
+          value={fabricante || null}
+          inputValue={fabricante}
+          onChange={(_, novoValor) => {
+            setFabricante(novoValor || '');
+            setPagina(0);
+          }}
+          onInputChange={(_, novoTexto, motivo) => {
+            if (motivo === 'input' || motivo === 'clear') {
+              setFabricante(novoTexto || '');
+              setPagina(0);
+            }
+          }}
+          size="small"
+          sx={{ width: { xs: '100%', sm: 340 }, bgcolor: 'background.paper' }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Marca / Fabricante"
+              placeholder="Selecione ou pesquise uma marca..."
+            />
+          )}
+        />
+
+        <Chip
+          icon={<AutoAwesomeOutlined fontSize="small" />}
+          label="Lançamentos recentes"
+          clickable
+          color={lancamentosRecentes ? 'primary' : 'default'}
+          variant={lancamentosRecentes ? 'filled' : 'outlined'}
+          onClick={() => {
+            setLancamentosRecentes((anterior) => !anterior);
+            setPagina(0);
+          }}
+          sx={{ fontWeight: 600 }}
+        />
+
+        {(fabricante || lancamentosRecentes) && (
+          <Chip
+            label="Limpar filtros"
+            size="small"
+            variant="outlined"
+            onDelete={() => {
+              setFabricante('');
+              setLancamentosRecentes(false);
+              setPagina(0);
+            }}
+            onClick={() => {
+              setFabricante('');
+              setLancamentosRecentes(false);
+              setPagina(0);
+            }}
+          />
+        )}
+      </Stack>
 
       {erroLista && <Alert severity="error">{erroLista}</Alert>}
 
@@ -92,6 +149,7 @@ export function CelularesPage() {
               <TableRow>
                 <TableCell>Fabricante</TableCell>
                 <TableCell>Modelo</TableCell>
+                <TableCell>Lançamento</TableCell>
                 <TableCell>Memória / Armaz.</TableCell>
                 <TableCell>Conector</TableCell>
                 <TableCell>Processador</TableCell>
@@ -104,6 +162,7 @@ export function CelularesPage() {
                   <TableRow key={linha}>
                     <TableCell><Skeleton variant="text" width="60%" /></TableCell>
                     <TableCell><Skeleton variant="text" width="75%" /></TableCell>
+                    <TableCell><Skeleton variant="text" width="45%" /></TableCell>
                     <TableCell><Skeleton variant="text" width="55%" /></TableCell>
                     <TableCell><Skeleton variant="text" width="65%" /></TableCell>
                     <TableCell><Skeleton variant="text" width="70%" /></TableCell>
@@ -112,7 +171,7 @@ export function CelularesPage() {
                 ))
               ) : celulares.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
                     <Typography variant="body2" color="text.secondary">
                       Nenhum celular encontrado para o filtro informado.
                     </Typography>
@@ -123,6 +182,9 @@ export function CelularesPage() {
                   <TableRow key={c.id} hover>
                     <TableCell sx={{ fontWeight: 600 }}>{c.fabricante}</TableCell>
                     <TableCell>{c.modelo}</TableCell>
+                    <TableCell className="dado-tecnico">
+                      {c.dataLancamento ? String(c.dataLancamento).slice(0, 4) : '—'}
+                    </TableCell>
                     <TableCell className="dado-tecnico">
                       {c.memoriaRam ? `${c.memoriaRam}GB` : '—'} / {c.armazenamento ? `${c.armazenamento}GB` : '—'}
                     </TableCell>
