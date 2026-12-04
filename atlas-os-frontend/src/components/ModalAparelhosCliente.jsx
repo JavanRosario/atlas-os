@@ -14,6 +14,7 @@ import {
   Divider,
   IconButton,
   Paper,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -321,21 +322,25 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
             <TableContainer component={Paper} variant="outlined">
               <Table size="small">
                 <TableHead>
-                  <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                    <TableCell><strong>Marca / Modelo</strong></TableCell>
-                    <TableCell><strong>IMEI</strong></TableCell>
-                    <TableCell><strong>Cor</strong></TableCell>
-                    <TableCell><strong>Origem</strong></TableCell>
-                    <TableCell align="right"><strong>Ações</strong></TableCell>
+                  <TableRow>
+                    <TableCell>Marca / Modelo</TableCell>
+                    <TableCell>IMEI</TableCell>
+                    <TableCell>Cor</TableCell>
+                    <TableCell>Origem</TableCell>
+                    <TableCell align="right">Ações</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {carregandoLista ? (
-                    <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                        <CircularProgress size={24} />
-                      </TableCell>
-                    </TableRow>
+                    [0, 1].map((linha) => (
+                      <TableRow key={linha}>
+                        <TableCell><Skeleton variant="text" width="70%" /></TableCell>
+                        <TableCell><Skeleton variant="text" width="80%" /></TableCell>
+                        <TableCell><Skeleton variant="text" width="50%" /></TableCell>
+                        <TableCell><Skeleton variant="rounded" width={72} height={22} /></TableCell>
+                        <TableCell align="right"><Skeleton variant="circular" width={26} height={26} sx={{ ml: 'auto' }} /></TableCell>
+                      </TableRow>
+                    ))
                   ) : aparelhos.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
@@ -357,7 +362,7 @@ export function ModalAparelhosCliente({ cliente, aberto, aoFechar, aoNotificar }
                             </Typography>
                           )}
                         </TableCell>
-                        <TableCell>{aparelho.imei || '—'}</TableCell>
+                        <TableCell className="dado-tecnico">{aparelho.imei || '—'}</TableCell>
                         <TableCell>{aparelho.cor || '—'}</TableCell>
                         <TableCell>
                           <Chip

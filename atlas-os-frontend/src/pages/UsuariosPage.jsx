@@ -14,6 +14,7 @@ import {
   InputAdornment,
   MenuItem,
   Paper,
+  Skeleton,
   Snackbar,
   Stack,
   Table,
@@ -183,20 +184,23 @@ export function UsuariosPage() {
       <TableContainer component={Paper} variant="outlined">
         <Table size="small">
           <TableHead>
-            <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-              <TableCell><strong>Nome</strong></TableCell>
-              <TableCell><strong>E-mail</strong></TableCell>
-              <TableCell><strong>Perfil</strong></TableCell>
-              <TableCell align="right"><strong>Ações</strong></TableCell>
+            <TableRow>
+              <TableCell>Nome</TableCell>
+              <TableCell>E-mail</TableCell>
+              <TableCell>Perfil</TableCell>
+              <TableCell align="right">Ações</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {carregando ? (
-              <TableRow>
-                <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                  <CircularProgress size={24} />
-                </TableCell>
-              </TableRow>
+              [0, 1, 2].map((linha) => (
+                <TableRow key={linha}>
+                  <TableCell><Skeleton variant="text" width="60%" /></TableCell>
+                  <TableCell><Skeleton variant="text" width="75%" /></TableCell>
+                  <TableCell><Skeleton variant="rounded" width={82} height={24} /></TableCell>
+                  <TableCell align="right"><Skeleton variant="circular" width={28} height={28} sx={{ ml: 'auto' }} /></TableCell>
+                </TableRow>
+              ))
             ) : usuariosFiltrados.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
@@ -208,14 +212,15 @@ export function UsuariosPage() {
             ) : (
               usuariosFiltrados.map((u) => (
                 <TableRow key={u.id} hover>
-                  <TableCell>{u.nome}</TableCell>
-                  <TableCell>{u.email}</TableCell>
+                  <TableCell sx={{ fontWeight: 500 }}>{u.nome}</TableCell>
+                  <TableCell className="dado-tecnico">{u.email}</TableCell>
                   <TableCell>
                     <Chip
                       label={u.perfil}
                       size="small"
                       color={COR_PERFIL[u.perfil] || 'default'}
                       variant="outlined"
+                      sx={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}
                     />
                   </TableCell>
                   <TableCell align="right">

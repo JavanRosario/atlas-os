@@ -5,8 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   CircularProgress,
   IconButton,
   InputAdornment,
@@ -15,13 +13,19 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import LockOutlined from '@mui/icons-material/LockOutlined';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { extrairProblemaApi } from '../api/apiClient';
 import { useAuth } from '../contexts/AuthContext';
+import { TOKENS } from '../theme/temaCorporativo';
 
 const PADRAO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const PILARES_SISTEMA = [
+  { codigo: '01', titulo: 'Isolamento por assistência', detalhe: 'Cada loja enxerga apenas seus clientes, aparelhos e ordens.' },
+  { codigo: '02', titulo: 'Catálogo técnico integrado', detalhe: 'Vincule aparelhos ao catálogo de modelos ou cadastre manualmente.' },
+  { codigo: '03', titulo: 'Controle de acesso por papel', detalhe: 'Permissões separadas para gerente, técnico e atendimento.' },
+];
 
 export function LoginPage() {
   const { estaAutenticado, carregando, entrar } = useAuth();
@@ -73,37 +77,114 @@ export function LoginPage() {
   return (
     <Box
       sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bgcolor: 'background.default',
-        px: 2,
+        minHeight: '100dvh',
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' },
+        bgcolor: TOKENS.bgSurface,
       }}
     >
-      <Card sx={{ width: '100%', maxWidth: 420 }}>
-        <CardContent sx={{ p: 4 }}>
-          <Stack spacing={3}>
-            <Stack spacing={1} alignItems="center" textAlign="center">
-              <Box
-                sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  bgcolor: 'primary.main',
-                  color: 'common.white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+      {/* Painel editorial técnico (esquerda) */}
+      <Box
+        component="aside"
+        sx={{
+          display: { xs: 'none', md: 'flex' },
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          p: 6,
+          bgcolor: TOKENS.bgCanvas,
+          borderRight: `1px solid ${TOKENS.borderSubtle}`,
+        }}
+      >
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Box
+            aria-hidden="true"
+            sx={{
+              width: 28,
+              height: 28,
+              borderRadius: '6px',
+              bgcolor: TOKENS.fgPrimary,
+              color: '#FFFFFF',
+              display: 'grid',
+              placeItems: 'center',
+              fontFamily: TOKENS.fontMono,
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            A
+          </Box>
+          <Typography variant="subtitle1" fontWeight={700} letterSpacing="-0.02em">
+            Atlas OS
+          </Typography>
+        </Stack>
+
+        <Stack spacing={4} sx={{ maxWidth: 420 }}>
+          <Stack spacing={1.5}>
+            <Typography
+              variant="h4"
+              component="p"
+              sx={{ fontSize: 'clamp(1.75rem, 2.2vw, 2.25rem)', color: TOKENS.fgPrimary }}
+            >
+              Bancada organizada, do balcão à entrega.
+            </Typography>
+            <Typography variant="body1" color="text.secondary">
+              Centralize cadastro de clientes, histórico de aparelhos e emissão de ordens de serviço em um só fluxo.
+            </Typography>
+          </Stack>
+
+          <Stack spacing={2.5} sx={{ pt: 2, borderTop: `1px solid ${TOKENS.borderSubtle}` }}>
+            {PILARES_SISTEMA.map((item) => (
+              <Stack key={item.codigo} direction="row" spacing={2} alignItems="flex-start">
+                <Typography
+                  className="dado-tecnico"
+                  sx={{ color: TOKENS.accent, fontWeight: 600, pt: 0.25 }}
+                >
+                  {item.codigo}
+                </Typography>
+                <Box>
+                  <Typography variant="body2" fontWeight={600} color="text.primary">
+                    {item.titulo}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {item.detalhe}
+                  </Typography>
+                </Box>
+              </Stack>
+            ))}
+          </Stack>
+        </Stack>
+
+        <Typography className="dado-tecnico" sx={{ color: TOKENS.fgMuted }}>
+          ATLAS OS • GESTÃO DE ASSISTÊNCIA TÉCNICA
+        </Typography>
+      </Box>
+
+      {/* Área de autenticação (direita) */}
+      <Box
+        component="main"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          px: { xs: 3, sm: 6 },
+          py: 6,
+          bgcolor: TOKENS.bgSurface,
+        }}
+      >
+        <Box sx={{ width: '100%', maxWidth: 400 }}>
+          <Stack spacing={3.5}>
+            <Stack spacing={1}>
+              <Typography
+                className="dado-tecnico"
+                sx={{ color: TOKENS.accent, fontWeight: 600, textTransform: 'uppercase' }}
               >
-                <LockOutlined fontSize="small" />
-              </Box>
-              <Typography variant="h5" component="h1">
                 Atlas OS
               </Typography>
+              <Typography variant="h5" component="h1" sx={{ fontSize: '1.625rem' }}>
+                Entrar na sua conta
+              </Typography>
               <Typography variant="body2" color="text.secondary">
-                Acesse sua conta corporativa para gerenciar ordens de serviço
+                Use seu e-mail corporativo e senha para acessar o painel da assistência.
               </Typography>
             </Stack>
 
@@ -167,15 +248,15 @@ export function LoginPage() {
                   size="large"
                   fullWidth
                   disabled={isSubmitting}
-                  sx={{ py: 1.25 }}
+                  sx={{ py: 1.35, mt: 0.5 }}
                 >
-                  {isSubmitting ? <CircularProgress size={22} color="inherit" /> : 'Entrar'}
+                  {isSubmitting ? <CircularProgress size={20} color="inherit" /> : 'Entrar'}
                 </Button>
               </Stack>
             </Box>
           </Stack>
-        </CardContent>
-      </Card>
+        </Box>
+      </Box>
 
       <Snackbar
         open={snackbarAberto}

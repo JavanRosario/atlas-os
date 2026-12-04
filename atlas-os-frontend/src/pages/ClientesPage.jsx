@@ -12,6 +12,7 @@ import {
   IconButton,
   InputAdornment,
   Paper,
+  Skeleton,
   Snackbar,
   Stack,
   Table,
@@ -182,21 +183,25 @@ export function ClientesPage() {
         <TableContainer>
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                <TableCell><strong>Nome</strong></TableCell>
-                <TableCell><strong>CPF / CNPJ</strong></TableCell>
-                <TableCell><strong>Telefone</strong></TableCell>
-                <TableCell><strong>E-mail</strong></TableCell>
-                <TableCell align="right"><strong>Ações</strong></TableCell>
+              <TableRow>
+                <TableCell>Nome</TableCell>
+                <TableCell>CPF / CNPJ</TableCell>
+                <TableCell>Telefone</TableCell>
+                <TableCell>E-mail</TableCell>
+                <TableCell align="right">Ações</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {carregando ? (
-                <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                    <CircularProgress size={24} />
-                  </TableCell>
-                </TableRow>
+                [0, 1, 2, 3].map((linha) => (
+                  <TableRow key={linha}>
+                    <TableCell><Skeleton variant="text" width="65%" /></TableCell>
+                    <TableCell><Skeleton variant="text" width="70%" /></TableCell>
+                    <TableCell><Skeleton variant="text" width="65%" /></TableCell>
+                    <TableCell><Skeleton variant="text" width="75%" /></TableCell>
+                    <TableCell align="right"><Skeleton variant="rounded" width={56} height={24} sx={{ ml: 'auto' }} /></TableCell>
+                  </TableRow>
+                ))
               ) : clientes.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
@@ -208,9 +213,9 @@ export function ClientesPage() {
               ) : (
                 clientes.map((c) => (
                   <TableRow key={c.id} hover>
-                    <TableCell>{c.nome}</TableCell>
-                    <TableCell>{c.cpfCnpj || '—'}</TableCell>
-                    <TableCell>{c.telefone}</TableCell>
+                    <TableCell sx={{ fontWeight: 500 }}>{c.nome}</TableCell>
+                    <TableCell className="dado-tecnico">{c.cpfCnpj || '—'}</TableCell>
+                    <TableCell className="dado-tecnico">{c.telefone}</TableCell>
                     <TableCell>{c.email || '—'}</TableCell>
                     <TableCell align="right">
                       <Tooltip title="Gerenciar aparelhos">
