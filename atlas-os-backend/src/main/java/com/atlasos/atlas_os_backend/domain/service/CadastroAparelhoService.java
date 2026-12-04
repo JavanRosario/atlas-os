@@ -28,6 +28,20 @@ public class CadastroAparelhoService {
     private final ClienteRepository clienteRepository;
     private final CelularRepository celularRepository;
     private final SecurityChecks securityChecks;
+    private final ConsultaImeiGateway consultaImeiGateway;
+
+    @Transactional(readOnly = true)
+    public ConsultaImeiGateway.ResultadoConsultaImei validarImei(String imeiBruto) {
+        exigirEmpresa();
+        if (imeiBruto != null && imeiBruto.length() > 30) {
+            throw new NegocioException("IMEI informado excede o limite máximo permitido.");
+        }
+        String normalizado = ValidadorImei.normalizar(imeiBruto);
+        if (normalizado == null) {
+            throw new NegocioException("Informe o IMEI para validação.");
+        }
+        return consultaImeiGateway.consultar(normalizado);
+    }
 
     @Transactional(readOnly = true)
     public List<Aparelho> listarPorCliente(Long clienteId) {
@@ -69,14 +83,14 @@ public class CadastroAparelhoService {
         aparelho.setCelularCatalogo(celularCatalogo);
         aparelho.setMarca(marcaFinal);
         aparelho.setModelo(modeloFinal);
-        aparelho.setImei(limparOpcional(imei));
+        aparelho.setImei(ValidadorImei.validarOuFalhar(imei));
         aparelho.setNumeroSerie(limparOpcional(numeroSerie));
         aparelho.setCor(limparOpcional(cor));
         aparelho.setObservacoes(limparOpcional(observacoes));
 
-        Aparelho atualizado = aparelhoRepository.save(aparelho);
-        log.info("Aparelho atualizado: aparelhoId={} catalogoId={}", atualizado.getId(), celularId);
-        return atualizado;
+        Aparelho salvo = aparelhoRepository.save(aparelho);
+        log.info("Aparelho cadastrado: aparelhoId={} catalogoId={}", salvo.getId(), celularId);
+        return salvo;
     }
 
     @Transactional
@@ -96,14 +110,14 @@ public class CadastroAparelhoService {
         aparelho.setCelularCatalogo(celularCatalogo);
         aparelho.setMarca(resolverTextoComFallback(marca, celularCatalogo != null ? celularCatalogo.getFabricante() : null, "Marca"));
         aparelho.setModelo(resolverTextoComFallback(modelo, celularCatalogo != null ? celularCatalogo.getModelo() : null, "Modelo"));
-        aparelho.setImei(limparOpcional(imei));
+        aparelho.setImei(ValidadorImei.validarOuFalhar(imei));
         aparelho.setNumeroSerie(limparOpcional(numeroSerie));
         aparelho.setCor(limparOpcional(cor));
         aparelho.setObservacoes(limparOpcional(observacoes));
 
-        Aparelho atualizado = aparelhoRepository.save(aparelho);
-        log.info("Aparelho atualizado: aparelhoId={} catalogoId={}", atualizado.getId(), celularId);
-        return atualizado;
+        Aparelho salvo = aparelhoRepository.save(aparelho);
+        log.info("Aparelho cadastrado: aparelhoId={} catalogoId={}", salvo.getId(), celularId);
+        return salvo;
     }
 
     private Celular resolverCelularCatalogo(Long celularId) {

@@ -4,6 +4,7 @@ import com.atlasos.atlas_os_backend.api.v1.ApiBasePaths;
 import com.atlasos.atlas_os_backend.api.v1.model.input.AparelhoAtualizacaoInput;
 import com.atlasos.atlas_os_backend.api.v1.model.input.AparelhoInput;
 import com.atlasos.atlas_os_backend.api.v1.model.AparelhoResumoModel;
+import com.atlasos.atlas_os_backend.api.v1.model.ValidacaoImeiModel;
 import com.atlasos.atlas_os_backend.api.v1.mapper.AparelhoMapper;
 import com.atlasos.atlas_os_backend.api.v1.openapi.AparelhoControllerOpenApi;
 import com.atlasos.atlas_os_backend.core.security.SecurityAnnotations.CheckSecurity;
@@ -85,5 +86,11 @@ public class AparelhoController implements AparelhoControllerOpenApi {
                 input.observacoes()
         );
         return aparelhoMapper.paraResumoModel(atualizado);
+    }
+
+    @Override
+    @GetMapping("/validar-imei")
+    public ValidacaoImeiModel validarImei(@RequestParam String imei) {
+        return ValidacaoImeiModel.de(cadastroAparelhoService.validarImei(imei));
     }
 }
