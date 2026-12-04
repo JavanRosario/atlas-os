@@ -43,7 +43,7 @@ public class OrdemServicoController {
     @GetMapping
     public Page<OrdemServicoResumoOutput> listar(
             @ParameterObject OrdemServicoFiltro filtro,
-            Pageable pageable
+            @ParameterObject Pageable pageable
     ) {
         return ordemServicoQueryService.listar(filtro, pageable);
     }

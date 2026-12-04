@@ -6,6 +6,7 @@ import com.atlasos.atlas_os_backend.infrastructure.security.SecurityAnnotations.
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -33,7 +34,7 @@ public class UsuarioController implements UsuarioControllerOpenApi {
     @Override
     @CheckSecurity.Usuarios.PodeGerenciarEmpresaAtual
     @GetMapping
-    public Page<UsuarioResumoModel> listar(Pageable pageable) {
+    public Page<UsuarioResumoModel> listar(@ParameterObject Pageable pageable) {
         return cadastroUsuarioService.listar(pageable)
                 .map(usuarioMapper::paraResumoModel);
     }

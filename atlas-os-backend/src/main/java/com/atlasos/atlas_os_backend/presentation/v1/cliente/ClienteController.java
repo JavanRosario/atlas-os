@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -40,7 +41,7 @@ public class ClienteController {
     @GetMapping
     public Page<ClienteResumoModel> listar(
             @RequestParam(required = false) String termo,
-            Pageable pageable
+            @ParameterObject Pageable pageable
     ) {
         return cadastroClienteService.listar(termo, pageable)
                 .map(clienteMapper::paraResumoModel);

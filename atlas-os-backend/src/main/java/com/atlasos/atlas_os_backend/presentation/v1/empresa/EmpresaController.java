@@ -6,6 +6,7 @@ import com.atlasos.atlas_os_backend.infrastructure.security.SecurityAnnotations.
 import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -31,7 +32,7 @@ public class EmpresaController implements EmpresaControllerOpenApi {
 
     @Override
     @GetMapping
-    public Page<EmpresaResumoModel> listar(Pageable pageable) {
+    public Page<EmpresaResumoModel> listar(@ParameterObject Pageable pageable) {
         return cadastroEmpresaService.listar(pageable)
                 .map(empresaMapper::paraResumoModel);
     }
