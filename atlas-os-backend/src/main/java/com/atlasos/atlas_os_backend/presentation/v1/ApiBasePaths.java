@@ -7,6 +7,9 @@ public final class ApiBasePaths {
     public static final String AUTH_ROOT = ROOT + "/auth";
     public static final String USUARIO_ROOT = ROOT + "/usuarios";
     public static final String EMPRESA_ROOT = ROOT + "/empresas";
+    public static final String CLIENTE_ROOT = ROOT + "/clientes";
+    public static final String APARELHO_ROOT = ROOT + "/aparelhos";
+    public static final String ORDEM_SERVICO_ROOT = ROOT + "/ordens-servico";
     public static final String CELULAR_ROOT = ROOT + "/celulares";
 
     private ApiBasePaths() {

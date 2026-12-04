@@ -1,0 +1,137 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from '@mui/material';
+import { AppRoutes } from '../App';
+import { AuthProvider } from '../contexts/AuthContext';
+import { temaCorporativo } from '../theme/temaCorporativo';
+import { clienteService } from '../services/clienteService';
+import { aparelhoService } from '../services/aparelhoService';
+import { celularService } from '../services/celularService';
+
+function renderizarApp(rotaInicial = '/clientes', perfil = 'ATENDENTE') {
+  return render(
+    <ThemeProvider theme={temaCorporativo}>
+      <MemoryRouter initialEntries={[rotaInicial]}>
+        <AuthProvider
+          usuarioInicial={{
+            id: 2,
+            nome: 'Ana Atendente',
+            email: 'ana@atlasos.com',
+            perfil,
+            nomeEmpresa: 'Assistência Tech',
+          }}
+        >
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+}
+
+describe('ClientesPage e ModalAparelhosCliente (CLI-03)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('deve cadastrar um novo cliente e exibi-lo na tabela com Snackbar de sucesso', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(clienteService, 'listar').mockResolvedValueOnce({
+      content: [],
+      totalElements: 0,
+      number: 0,
+      size: 10,
+    });
+    vi.spyOn(clienteService, 'cadastrar').mockResolvedValueOnce({
+      id: 10,
+      nome: 'Maria Silva',
+      cpfCnpj: '12345678901',
+      telefone: '(11) 98888-1111',
+      email: 'maria@cliente.com',
+      observacoes: null,
+    });
+
+    renderizarApp('/clientes', 'ATENDENTE');
+
+    expect(await screen.findByText('Nenhum cliente encontrado.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /novo cliente/i }));
+    await user.type(screen.getByLabelText(/^nome/i), 'Maria Silva');
+    await user.type(screen.getByLabelText(/cpf \/ cnpj/i), '123.456.789-01');
+    await user.type(screen.getByLabelText(/telefone/i), '(11) 98888-1111');
+    await user.type(screen.getByLabelText(/e-mail/i), 'maria@cliente.com');
+    await user.click(screen.getByRole('button', { name: /^salvar$/i }));
+
+    expect(await screen.findByText('Maria Silva')).toBeInTheDocument();
+    expect(screen.getByText('Cliente cadastrado com sucesso!')).toBeInTheDocument();
+  });
+
+  it('deve abrir o modal de aparelhos e cadastrar aparelho usando autocomplete do catálogo de celulares', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(clienteService, 'listar').mockResolvedValueOnce({
+      content: [
+        {
+          id: 10,
+          nome: 'Carlos Pereira',
+          cpfCnpj: '98765432100',
+          telefone: '(11) 97777-2222',
+          email: 'carlos@cliente.com',
+        },
+      ],
+      totalElements: 1,
+      number: 0,
+      size: 10,
+    });
+    vi.spyOn(aparelhoService, 'listarPorCliente').mockResolvedValueOnce([]);
+    vi.spyOn(celularService, 'buscarCatalogo').mockResolvedValue([
+      { id: 5, fabricante: 'Apple', modelo: 'iPhone 15 Pro' },
+      { id: 6, fabricante: 'Samsung', modelo: 'Galaxy S24 Ultra' },
+    ]);
+    const cadastrarAparelhoSpy = vi.spyOn(aparelhoService, 'cadastrar').mockResolvedValueOnce({
+      id: 77,
+      clienteId: 10,
+      nomeCliente: 'Carlos Pereira',
+      celularId: 5,
+      marca: 'Apple',
+      modelo: 'iPhone 15 Pro',
+      imei: '356938035643809',
+      cor: 'Titânio',
+    });
+
+    renderizarApp('/clientes', 'TECNICO');
+
+    expect(await screen.findByText('Carlos Pereira')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /aparelhos de carlos pereira/i }));
+    expect(await screen.findByText('Nenhum aparelho vinculado a este cliente.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /novo aparelho/i }));
+
+    const campoCatalogo = screen.getByLabelText(/buscar no catálogo de celulares/i);
+    await user.click(campoCatalogo);
+
+    const opcaoApple = await screen.findByText('Apple iPhone 15 Pro');
+    await user.click(opcaoApple);
+
+    await user.type(screen.getByLabelText(/imei/i), '356938035643809');
+    await user.type(screen.getByLabelText(/cor/i), 'Titânio');
+    await user.click(screen.getByRole('button', { name: /salvar aparelho/i }));
+
+    await waitFor(() => {
+      expect(cadastrarAparelhoSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clienteId: 10,
+          celularId: 5,
+          marca: 'Apple',
+          modelo: 'iPhone 15 Pro',
+          imei: '356938035643809',
+          cor: 'Titânio',
+        })
+      );
+    });
+
+    expect(await screen.findByText('Apple iPhone 15 Pro')).toBeInTheDocument();
+    expect(screen.getByText('Catálogo')).toBeInTheDocument();
+  });
+});

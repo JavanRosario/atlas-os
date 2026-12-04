@@ -3,6 +3,7 @@ import { CssBaseline, ThemeProvider } from '@mui/material';
 import { AuthProvider } from './contexts/AuthContext';
 import { LayoutPrincipal } from './layouts/LayoutPrincipal';
 import { AcessoNegadoPage } from './pages/AcessoNegadoPage';
+import { ClientesPage } from './pages/ClientesPage';
 import { InicioPage } from './pages/InicioPage';
 import { LoginPage } from './pages/LoginPage';
 import { NaoEncontradaPage } from './pages/NaoEncontradaPage';
@@ -22,6 +23,7 @@ export function AppRoutes() {
         }
       >
         <Route path="/" element={<InicioPage />} />
+        <Route path="/clientes" element={<ClientesPage />} />
         <Route
           path="/usuarios"
           element={
