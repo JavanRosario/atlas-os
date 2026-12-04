@@ -1,0 +1,9 @@
+alter table ordem_servico add column tp_chk_som varchar(15);
+alter table ordem_servico add column tp_chk_microfone varchar(15);
+alter table ordem_servico add column tp_chk_conector_carga varchar(15);
+alter table ordem_servico add column tp_chk_lanterna varchar(15);
+alter table ordem_servico add column tp_chk_camera_frontal varchar(15);
+alter table ordem_servico add column tp_chk_camera_traseira varchar(15);
+alter table ordem_servico add column tp_chk_biometria varchar(15);
+alter table ordem_servico add column tp_chk_wifi_sinal varchar(15);
+alter table ordem_servico add column tp_chk_botoes_fisicos varchar(15);

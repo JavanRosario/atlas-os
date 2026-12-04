@@ -31,6 +31,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -539,6 +540,192 @@ class ClienteAparelhoOsIntegracaoTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.status").value(422))
                 .andExpect(jsonPath("$.type").value("/errors/regra-de-negocio"));
+    }
+
+    @Test
+    @DisplayName("OS-13: deve emitir OS com checklist funcional completo, retornar todos os itens no GET e gerar PDF válido (200)")
+    void deveEmitirOsComChecklistFuncionalCompletoRetornarNoDetalheEGerarPdf() throws Exception {
+        long clienteId = cadastrarCliente(empresaA.getId(), "Fernanda Checklist", "(11) 96666-1111");
+        long aparelhoId = cadastrarAparelho(empresaA.getId(), clienteId, "356938035643809", "Azul");
+
+        // Valor de enum inválido no checklist -> 400 Bad Request
+        mockMvc.perform(post(ApiBasePaths.ORDEM_SERVICO_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "aparelhoId": %d,
+                                  "relatoCliente": "Teste de validação de enum",
+                                  "checklistEntrada": {
+                                    "liga": true,
+                                    "telaQuebrada": false,
+                                    "carregadorIncluso": false,
+                                    "chipIncluso": false,
+                                    "somAltoFalante": "INVALIDO"
+                                  }
+                                }
+                                """.formatted(clienteId, aparelhoId)))
+                .andExpect(status().isBadRequest());
+
+        // Emissão com os 4 booleanos + observação + todos os 9 itens funcionais (OK, DEFEITO, NAO_TESTADO)
+        MvcResult osRes = mockMvc.perform(post(ApiBasePaths.ORDEM_SERVICO_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "aparelhoId": %d,
+                                  "relatoCliente": "Lanterna não acende e câmera traseira desfocada",
+                                  "checklistEntrada": {
+                                    "liga": true,
+                                    "telaQuebrada": false,
+                                    "carregadorIncluso": true,
+                                    "chipIncluso": false,
+                                    "observacoesChecklist": "  Aparelho com marcas leves na lateral  ",
+                                    "somAltoFalante": "OK",
+                                    "microfone": "OK",
+                                    "conectorCarga": "NAO_TESTADO",
+                                    "lanternaFlash": "DEFEITO",
+                                    "cameraFrontal": "OK",
+                                    "cameraTraseira": "DEFEITO",
+                                    "biometriaFaceId": "NAO_TESTADO",
+                                    "wifiSinal": "OK",
+                                    "botoesFisicos": "OK"
+                                  }
+                                }
+                                """.formatted(clienteId, aparelhoId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ABERTA"))
+                .andReturn();
+
+        long osId = objectMapper.readTree(osRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // GET /api/v1/ordens-servico/{id} retorna todos os campos do checklist corretamente
+        mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId)
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checklistEntrada.liga").value(true))
+                .andExpect(jsonPath("$.checklistEntrada.telaQuebrada").value(false))
+                .andExpect(jsonPath("$.checklistEntrada.carregadorIncluso").value(true))
+                .andExpect(jsonPath("$.checklistEntrada.chipIncluso").value(false))
+                .andExpect(jsonPath("$.checklistEntrada.observacoesChecklist").value("Aparelho com marcas leves na lateral"))
+                .andExpect(jsonPath("$.checklistEntrada.somAltoFalante").value("OK"))
+                .andExpect(jsonPath("$.checklistEntrada.microfone").value("OK"))
+                .andExpect(jsonPath("$.checklistEntrada.conectorCarga").value("NAO_TESTADO"))
+                .andExpect(jsonPath("$.checklistEntrada.lanternaFlash").value("DEFEITO"))
+                .andExpect(jsonPath("$.checklistEntrada.cameraFrontal").value("OK"))
+                .andExpect(jsonPath("$.checklistEntrada.cameraTraseira").value("DEFEITO"))
+                .andExpect(jsonPath("$.checklistEntrada.biometriaFaceId").value("NAO_TESTADO"))
+                .andExpect(jsonPath("$.checklistEntrada.wifiSinal").value("OK"))
+                .andExpect(jsonPath("$.checklistEntrada.botoesFisicos").value("OK"));
+
+        // GET /api/v1/ordens-servico/{id}/pdf (tipo padrão ENTRADA) gera PDF válido (HTTP 200)
+        byte[] pdfBytes = mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/pdf")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        assertThat(pdfBytes.length).isGreaterThan(500);
+        assertThat(new String(pdfBytes, 0, 5)).isEqualTo("%PDF-");
+
+        // Isolamento cross-tenant (Empresa B recebe 404)
+        mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId)
+                        .with(jwtEmpresa(empresaB.getId())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/pdf")
+                        .with(jwtEmpresa(empresaB.getId())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("OS-13: deve manter retrocompatibilidade emitindo OS apenas com os 4 campos booleanos originais do checklist e 9 itens nulos")
+    void deveManterRetrocompatibilidadeComChecklistApenasCamposBooleanosOriginais() throws Exception {
+        long clienteId = cadastrarCliente(empresaA.getId(), "Roberto Legado", "(11) 95555-2222");
+        long aparelhoId = cadastrarAparelho(empresaA.getId(), clienteId, "490154203237518", "Cinza");
+
+        MvcResult osRes = mockMvc.perform(post(ApiBasePaths.ORDEM_SERVICO_ROOT)
+                        .with(jwtEmpresa(empresaA.getId()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "clienteId": %d,
+                                  "aparelhoId": %d,
+                                  "relatoCliente": "Troca preventiva de bateria",
+                                  "checklistEntrada": {
+                                    "liga": true,
+                                    "telaQuebrada": false,
+                                    "carregadorIncluso": true,
+                                    "chipIncluso": false
+                                  }
+                                }
+                                """.formatted(clienteId, aparelhoId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ABERTA"))
+                .andReturn();
+
+        long osId = objectMapper.readTree(osRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // GET detalhe confirma os 4 booleanos originais e os 9 novos itens opcionais como null
+        mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId)
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.checklistEntrada.liga").value(true))
+                .andExpect(jsonPath("$.checklistEntrada.telaQuebrada").value(false))
+                .andExpect(jsonPath("$.checklistEntrada.carregadorIncluso").value(true))
+                .andExpect(jsonPath("$.checklistEntrada.chipIncluso").value(false))
+                .andExpect(jsonPath("$.checklistEntrada.observacoesChecklist").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.somAltoFalante").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.microfone").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.conectorCarga").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.lanternaFlash").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.cameraFrontal").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.cameraTraseira").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.biometriaFaceId").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.wifiSinal").value(nullValue()))
+                .andExpect(jsonPath("$.checklistEntrada.botoesFisicos").value(nullValue()));
+
+        var osPersistida = ordemServicoRepository.findByIdAndEmpresaId(osId, empresaA.getId()).orElseThrow();
+        assertThat(osPersistida.getChecklistEntrada()).isNotNull();
+        assertThat(osPersistida.getChecklistEntrada().getSomAltoFalante()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getMicrofone()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getConectorCarga()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getLanternaFlash()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getCameraFrontal()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getCameraTraseira()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getBiometriaFaceId()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getWifiSinal()).isNull();
+        assertThat(osPersistida.getChecklistEntrada().getBotoesFisicos()).isNull();
+
+        // PDF com os 9 itens opcionais nulos deve continuar gerando normalmente (HTTP 200)
+        byte[] pdfBytes = mockMvc.perform(get(ApiBasePaths.ORDEM_SERVICO_ROOT + "/" + osId + "/pdf")
+                        .with(jwtEmpresa(empresaA.getId())))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        assertThat(pdfBytes.length).isGreaterThan(500);
+        assertThat(new String(pdfBytes, 0, 5)).isEqualTo("%PDF-");
+    }
+
+    private long cadastrarCliente(Long empresaId, String nome, String telefone) throws Exception {
+        MvcResult res = mockMvc.perform(post(ApiBasePaths.CLIENTE_ROOT)
+                        .with(jwtEmpresa(empresaId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nome": "%s",
+                                  "telefone": "%s"
+                                }
+                                """.formatted(nome, telefone)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
     }
 
     private long cadastrarAparelho(Long empresaId, long clienteId, String imei, String cor) throws Exception {

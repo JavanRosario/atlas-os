@@ -4,6 +4,7 @@ import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import PowerSettingsNewOutlined from '@mui/icons-material/PowerSettingsNewOutlined';
 import SimCardOutlined from '@mui/icons-material/SimCardOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
+import { ITENS_FUNCIONAIS_CHECKLIST } from './ChecklistEntradaEditor';
 import { TOKENS } from '../theme/temaCorporativo';
 
 const ITENS_RESUMO = [
@@ -37,8 +38,14 @@ const ITENS_RESUMO = [
   },
 ];
 
+const STATUS_FUNCIONAL_META = {
+  OK: { rotulo: 'OK', cor: 'success', variant: 'filled' },
+  DEFEITO: { rotulo: 'Defeito', cor: 'error', variant: 'filled' },
+  NAO_TESTADO: { rotulo: 'Não testado', cor: 'default', variant: 'outlined' },
+};
+
 /**
- * Exibição resumida e semântica do checklist físico de entrada na tela de detalhe da OS.
+ * Exibição resumida e semântica do checklist físico e funcional de entrada na tela de detalhe da OS.
  */
 export function ChecklistEntradaResumo({ checklist }) {
   if (!checklist) {
@@ -46,6 +53,7 @@ export function ChecklistEntradaResumo({ checklist }) {
   }
 
   const observacoes = checklist.observacoesChecklist?.trim();
+  const itensFuncionaisPreenchidos = ITENS_FUNCIONAIS_CHECKLIST.filter((item) => Boolean(checklist[item.chave]));
 
   return (
     <Box>
@@ -92,6 +100,54 @@ export function ChecklistEntradaResumo({ checklist }) {
           );
         })}
       </Box>
+
+      {itensFuncionaisPreenchidos.length > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
+            Testes funcionais na entrada
+          </Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1 }}>
+            {itensFuncionaisPreenchidos.map((item) => {
+              const Icone = item.Icone;
+              const meta = STATUS_FUNCIONAL_META[checklist[item.chave]] || {
+                rotulo: checklist[item.chave],
+                cor: 'default',
+                variant: 'outlined',
+              };
+              return (
+                <Paper
+                  key={item.chave}
+                  variant="outlined"
+                  sx={{
+                    px: 1.5,
+                    py: 0.85,
+                    bgcolor: TOKENS.bgCanvas,
+                    borderColor: TOKENS.borderSubtle,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                  }}
+                >
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
+                    <Icone fontSize="small" sx={{ color: TOKENS.fgSecondary, flexShrink: 0 }} />
+                    <Typography variant="body2" fontWeight={500} noWrap>
+                      {item.titulo}
+                    </Typography>
+                  </Stack>
+                  <Chip
+                    label={meta.rotulo}
+                    size="small"
+                    color={meta.cor}
+                    variant={meta.variant}
+                    sx={{ fontWeight: 600 }}
+                  />
+                </Paper>
+              );
+            })}
+          </Box>
+        </Box>
+      )}
 
       {observacoes && (
         <Paper
