@@ -146,7 +146,12 @@ public class ResourceServerConfig {
                                 ApiBasePaths.AUTH_ROOT + "/login",
                                 ApiBasePaths.AUTH_ROOT + "/refresh",
                                 ApiBasePaths.AUTH_ROOT + "/esqueci-senha",
-                                ApiBasePaths.AUTH_ROOT + "/redefinir-senha"
+                                ApiBasePaths.AUTH_ROOT + "/redefinir-senha",
+                                ApiBasePaths.PUBLICO_ORDEM_SERVICO_ROOT + "/{codigoPublico}/aprovar",
+                                ApiBasePaths.PUBLICO_ORDEM_SERVICO_ROOT + "/{codigoPublico}/reprovar"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                ApiBasePaths.PUBLICO_ORDEM_SERVICO_ROOT + "/{codigoPublico}"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

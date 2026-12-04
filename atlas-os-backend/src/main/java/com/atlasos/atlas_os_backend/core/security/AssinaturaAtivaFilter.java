@@ -41,7 +41,8 @@ public class AssinaturaAtivaFilter extends OncePerRequestFilter {
             return true;
         }
         String servletPath = request.getServletPath();
-        return servletPath != null && ROTAS_AUTH_PUBLICAS.contains(servletPath);
+        return servletPath != null && (ROTAS_AUTH_PUBLICAS.contains(servletPath)
+                || servletPath.startsWith(ApiBasePaths.PUBLICO_ORDEM_SERVICO_ROOT + "/"));
     }
 
     @Override

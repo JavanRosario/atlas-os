@@ -10,6 +10,7 @@ public final class ApiBasePaths {
     public static final String CLIENTE_ROOT = ROOT + "/clientes";
     public static final String APARELHO_ROOT = ROOT + "/aparelhos";
     public static final String ORDEM_SERVICO_ROOT = ROOT + "/ordens-servico";
+    public static final String PUBLICO_ORDEM_SERVICO_ROOT = ROOT + "/publico/ordens-servico";
     public static final String CELULAR_ROOT = ROOT + "/celulares";
 
     private ApiBasePaths() {
