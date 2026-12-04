@@ -5,6 +5,7 @@ import com.atlasos.atlas_os_backend.domain.filter.OrdemServicoFiltro;
 import com.atlasos.atlas_os_backend.core.security.SecurityChecks;
 import com.atlasos.atlas_os_backend.domain.model.ChecklistEntrada;
 import com.atlasos.atlas_os_backend.domain.model.OrdemServico;
+import com.atlasos.atlas_os_backend.domain.model.StatusItemChecklist;
 import com.atlasos.atlas_os_backend.domain.exception.OrdemServicoNaoEncontradaException;
 import com.atlasos.atlas_os_backend.domain.repository.OrdemServicoRepository;
 import com.atlasos.atlas_os_backend.domain.model.StatusOrdemServico;
@@ -101,14 +102,26 @@ public class OrdemServicoQueryService {
 
     private ChecklistEntradaOutput paraChecklistOutput(ChecklistEntrada checklist) {
         if (checklist == null) {
-            return new ChecklistEntradaOutput(false, false, false, false, null);
+            return new ChecklistEntradaOutput(
+                    false, false, false, false, null,
+                    null, null, null, null, null, null, null, null, null
+            );
         }
         return new ChecklistEntradaOutput(
                 checklist.isLiga(),
                 checklist.isTelaQuebrada(),
                 checklist.isCarregadorIncluso(),
                 checklist.isChipIncluso(),
-                checklist.getObservacoesChecklist()
+                checklist.getObservacoesChecklist(),
+                checklist.getSomAltoFalante(),
+                checklist.getMicrofone(),
+                checklist.getConectorCarga(),
+                checklist.getLanternaFlash(),
+                checklist.getCameraFrontal(),
+                checklist.getCameraTraseira(),
+                checklist.getBiometriaFaceId(),
+                checklist.getWifiSinal(),
+                checklist.getBotoesFisicos()
         );
     }
 
@@ -145,7 +158,16 @@ public class OrdemServicoQueryService {
             boolean telaQuebrada,
             boolean carregadorIncluso,
             boolean chipIncluso,
-            String observacoesChecklist
+            String observacoesChecklist,
+            StatusItemChecklist somAltoFalante,
+            StatusItemChecklist microfone,
+            StatusItemChecklist conectorCarga,
+            StatusItemChecklist lanternaFlash,
+            StatusItemChecklist cameraFrontal,
+            StatusItemChecklist cameraTraseira,
+            StatusItemChecklist biometriaFaceId,
+            StatusItemChecklist wifiSinal,
+            StatusItemChecklist botoesFisicos
     ) {
     }
 

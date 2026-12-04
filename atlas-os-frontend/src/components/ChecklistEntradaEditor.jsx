@@ -1,5 +1,6 @@
 import {
   Box,
+  Divider,
   Paper,
   Stack,
   TextField,
@@ -8,10 +9,19 @@ import {
   Typography,
 } from '@mui/material';
 import BatteryChargingFullOutlined from '@mui/icons-material/BatteryChargingFullOutlined';
+import CameraFrontOutlined from '@mui/icons-material/CameraFrontOutlined';
+import CameraRearOutlined from '@mui/icons-material/CameraRearOutlined';
+import FingerprintOutlined from '@mui/icons-material/FingerprintOutlined';
+import FlashlightOnOutlined from '@mui/icons-material/FlashlightOnOutlined';
+import MicOutlined from '@mui/icons-material/MicOutlined';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
 import PowerSettingsNewOutlined from '@mui/icons-material/PowerSettingsNewOutlined';
+import RadioButtonCheckedOutlined from '@mui/icons-material/RadioButtonCheckedOutlined';
 import SimCardOutlined from '@mui/icons-material/SimCardOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
+import UsbOutlined from '@mui/icons-material/UsbOutlined';
+import VolumeUpOutlined from '@mui/icons-material/VolumeUpOutlined';
+import WifiOutlined from '@mui/icons-material/WifiOutlined';
 import { TOKENS } from '../theme/temaCorporativo';
 
 const ITENS_INSPECAO = [
@@ -55,6 +65,18 @@ const ITENS_INSPECAO = [
     ariaNao: 'Carregador incluso: Não',
     tipoSemantica: 'neutroPositivo',
   },
+];
+
+export const ITENS_FUNCIONAIS_CHECKLIST = [
+  { chave: 'somAltoFalante', titulo: 'Som / Alto-falante', Icone: VolumeUpOutlined },
+  { chave: 'microfone', titulo: 'Microfone', Icone: MicOutlined },
+  { chave: 'conectorCarga', titulo: 'Conector de carga', Icone: UsbOutlined },
+  { chave: 'lanternaFlash', titulo: 'Lanterna / Flash', Icone: FlashlightOnOutlined },
+  { chave: 'cameraFrontal', titulo: 'Câmera frontal', Icone: CameraFrontOutlined },
+  { chave: 'cameraTraseira', titulo: 'Câmera traseira', Icone: CameraRearOutlined },
+  { chave: 'biometriaFaceId', titulo: 'Biometria / Face ID', Icone: FingerprintOutlined },
+  { chave: 'wifiSinal', titulo: 'Wi-Fi / Sinal', Icone: WifiOutlined },
+  { chave: 'botoesFisicos', titulo: 'Botões físicos', Icone: RadioButtonCheckedOutlined },
 ];
 
 function obterEstiloEstado(tipoSemantica, ativo) {
@@ -142,7 +164,7 @@ function obterEstiloEstado(tipoSemantica, ativo) {
 }
 
 /**
- * Editor interativo de inspeção física na entrada do aparelho no balcão.
+ * Editor interativo de inspeção física e funcional na entrada do aparelho no balcão.
  */
 export function ChecklistEntradaEditor({
   valor,
@@ -152,7 +174,8 @@ export function ChecklistEntradaEditor({
   observacoesProps,
   erroObservacoes,
 }) {
-  const checklistSeguro = {
+  const checklistBase = {
+    ...(valor || {}),
     liga: Boolean(valor?.liga),
     telaQuebrada: Boolean(valor?.telaQuebrada),
     chipIncluso: Boolean(valor?.chipIncluso),
@@ -161,14 +184,14 @@ export function ChecklistEntradaEditor({
 
   const atualizarCampo = (chave, novoEstado) => {
     aoAlterar({
-      ...checklistSeguro,
+      ...checklistBase,
       [chave]: novoEstado,
     });
   };
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5, bgcolor: TOKENS.bgCanvas, borderColor: TOKENS.borderSubtle }}>
-      <Stack spacing={2}>
+      <Stack spacing={2.25}>
         <Box>
           <Typography
             sx={{
@@ -188,7 +211,7 @@ export function ChecklistEntradaEditor({
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
           {ITENS_INSPECAO.map((item) => {
-            const ativo = checklistSeguro[item.chave];
+            const ativo = checklistBase[item.chave];
             const estilo = obterEstiloEstado(item.tipoSemantica, ativo);
             const Icone = item.Icone;
 
@@ -263,9 +286,7 @@ export function ChecklistEntradaEditor({
                         bgcolor: estilo.simSelectedBg,
                         color: estilo.simSelectedColor,
                         borderColor: estilo.simSelectedBorder,
-                        '&:hover': {
-                          bgcolor: estilo.simSelectedBg,
-                        },
+                        '&:hover': { bgcolor: estilo.simSelectedBg },
                       },
                     }}
                   >
@@ -279,13 +300,131 @@ export function ChecklistEntradaEditor({
                         bgcolor: estilo.naoSelectedBg,
                         color: estilo.naoSelectedColor,
                         borderColor: estilo.naoSelectedBorder,
-                        '&:hover': {
-                          bgcolor: estilo.naoSelectedBg,
-                        },
+                        '&:hover': { bgcolor: estilo.naoSelectedBg },
                       },
                     }}
                   >
                     Não
+                  </ToggleButton>
+                </ToggleButtonGroup>
+              </Paper>
+            );
+          })}
+        </Box>
+
+        <Divider />
+
+        <Box>
+          <Typography
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
+              color: TOKENS.fgMuted,
+            }}
+          >
+            Testes funcionais na bancada (opcional)
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Marque OK, Defeito ou Não testado para som, microfone, conector, lanterna, câmeras e demais funções.
+          </Typography>
+        </Box>
+
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' },
+            gap: 1.25,
+          }}
+        >
+          {ITENS_FUNCIONAIS_CHECKLIST.map((item) => {
+            const statusAtual = checklistBase[item.chave] || null;
+            const Icone = item.Icone;
+            const bordaCard =
+              statusAtual === 'OK'
+                ? '#BBF7D0'
+                : statusAtual === 'DEFEITO'
+                  ? '#FECACA'
+                  : TOKENS.borderSubtle;
+
+            return (
+              <Paper
+                key={item.chave}
+                variant="outlined"
+                sx={{
+                  p: 1.25,
+                  bgcolor: TOKENS.bgSurface,
+                  borderColor: bordaCard,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 1,
+                }}
+              >
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Icone fontSize="small" sx={{ color: TOKENS.fgSecondary, flexShrink: 0 }} />
+                  <Typography variant="body2" fontWeight={600} noWrap>
+                    {item.titulo}
+                  </Typography>
+                </Stack>
+
+                <ToggleButtonGroup
+                  exclusive
+                  fullWidth
+                  size="small"
+                  value={statusAtual}
+                  aria-label={item.titulo}
+                  onChange={(_, novoStatus) => atualizarCampo(item.chave, novoStatus)}
+                  sx={{
+                    '& .MuiToggleButton-root': {
+                      py: 0.4,
+                      px: 0.5,
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      textTransform: 'none',
+                    },
+                  }}
+                >
+                  <ToggleButton
+                    value="OK"
+                    aria-label={`${item.titulo}: OK`}
+                    sx={{
+                      '&.Mui-selected': {
+                        bgcolor: '#DCFCE7',
+                        color: TOKENS.success,
+                        borderColor: '#86EFAC',
+                        '&:hover': { bgcolor: '#DCFCE7' },
+                      },
+                    }}
+                  >
+                    OK
+                  </ToggleButton>
+                  <ToggleButton
+                    value="DEFEITO"
+                    aria-label={`${item.titulo}: Defeito`}
+                    sx={{
+                      '&.Mui-selected': {
+                        bgcolor: '#FEE2E2',
+                        color: TOKENS.danger,
+                        borderColor: '#FCA5A5',
+                        '&:hover': { bgcolor: '#FEE2E2' },
+                      },
+                    }}
+                  >
+                    Defeito
+                  </ToggleButton>
+                  <ToggleButton
+                    value="NAO_TESTADO"
+                    aria-label={`${item.titulo}: Não testado`}
+                    sx={{
+                      '&.Mui-selected': {
+                        bgcolor: TOKENS.bgSubtle,
+                        color: TOKENS.fgPrimary,
+                        borderColor: TOKENS.borderStrong,
+                      },
+                    }}
+                  >
+                    N/T
                   </ToggleButton>
                 </ToggleButtonGroup>
               </Paper>

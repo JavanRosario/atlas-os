@@ -97,4 +97,23 @@ describe('ChecklistEntradaEditor', () => {
     expect(campoObservacoes).toHaveValue('Riscos leves na lateral');
     expect(onObservacoesChange).toHaveBeenLastCalledWith('Riscos leves na lateral');
   });
+
+  it('deve permitir marcar testes funcionais de som, lanterna e conector de carga (OS-13)', async () => {
+    const user = userEvent.setup();
+    const onChecklistChange = vi.fn();
+
+    render(<WrapperChecklist onChecklistChange={onChecklistChange} />);
+
+    await user.click(screen.getByRole('button', { name: 'Som / Alto-falante: OK' }));
+    await user.click(screen.getByRole('button', { name: 'Lanterna / Flash: Defeito' }));
+    await user.click(screen.getByRole('button', { name: 'Conector de carga: Não testado' }));
+
+    expect(onChecklistChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        somAltoFalante: 'OK',
+        lanternaFlash: 'DEFEITO',
+        conectorCarga: 'NAO_TESTADO',
+      })
+    );
+  });
 });

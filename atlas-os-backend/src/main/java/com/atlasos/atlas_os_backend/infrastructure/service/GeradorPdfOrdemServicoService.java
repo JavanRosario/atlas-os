@@ -286,17 +286,36 @@ public class GeradorPdfOrdemServicoService {
         if (c == null) {
             return "Checklist não preenchido.";
         }
-        String base = String.format(
+        StringBuilder sb = new StringBuilder(String.format(
                 "Liga: %s  |  Tela quebrada: %s  |  Carregador: %s  |  Chip: %s",
                 c.isLiga() ? "Sim" : "Não",
                 c.isTelaQuebrada() ? "Sim" : "Não",
                 c.isCarregadorIncluso() ? "Sim" : "Não",
                 c.isChipIncluso() ? "Sim" : "Não"
-        );
+        ));
+        adicionarItemChecklist(sb, "Som", c.getSomAltoFalante());
+        adicionarItemChecklist(sb, "Microfone", c.getMicrofone());
+        adicionarItemChecklist(sb, "Conector carga", c.getConectorCarga());
+        adicionarItemChecklist(sb, "Lanterna", c.getLanternaFlash());
+        adicionarItemChecklist(sb, "Câm. frontal", c.getCameraFrontal());
+        adicionarItemChecklist(sb, "Câm. traseira", c.getCameraTraseira());
+        adicionarItemChecklist(sb, "Biometria", c.getBiometriaFaceId());
+        adicionarItemChecklist(sb, "Wi-Fi/Sinal", c.getWifiSinal());
+        adicionarItemChecklist(sb, "Botões", c.getBotoesFisicos());
         if (c.getObservacoesChecklist() != null && !c.getObservacoesChecklist().isBlank()) {
-            return base + "  |  Obs.: " + c.getObservacoesChecklist();
+            sb.append("  |  Obs.: ").append(c.getObservacoesChecklist());
         }
-        return base;
+        return sb.toString();
+    }
+
+    private void adicionarItemChecklist(
+            StringBuilder sb,
+            String rotulo,
+            com.atlasos.atlas_os_backend.domain.model.StatusItemChecklist status
+    ) {
+        if (status != null) {
+            sb.append("  |  ").append(rotulo).append(": ").append(status.getDescricao());
+        }
     }
 
     private String formatarGarantia(OrdemServico os) {
