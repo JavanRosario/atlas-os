@@ -69,9 +69,11 @@ export function OrdensServicoPage() {
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState('');
 
-  const carregarOrdens = useCallback(async (statusAtual, pageAtual, sizeAtual, modoAtual) => {
-    setCarregando(true);
-    setErroLista('');
+  const carregarOrdens = useCallback(async (statusAtual, pageAtual, sizeAtual, modoAtual, silencioso = false) => {
+    if (!silencioso) {
+      setCarregando(true);
+      setErroLista('');
+    }
     try {
       const filtros = statusAtual ? { status: statusAtual } : {};
       const sizeEfetivo = modoAtual === 'kanban' ? 50 : sizeAtual;
@@ -80,15 +82,49 @@ export function OrdensServicoPage() {
       setOrdens(resp.content);
       setTotalElementos(resp.totalElements);
     } catch (error) {
-      setErroLista(extrairProblemaApi(error).mensagem);
+      if (!silencioso) {
+        setErroLista(extrairProblemaApi(error).mensagem);
+      }
     } finally {
-      setCarregando(false);
+      if (!silencioso) {
+        setCarregando(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    carregarOrdens(statusFiltro, pagina, tamanhoPagina, modo);
+    carregarOrdens(statusFiltro, pagina, tamanhoPagina, modo, false);
   }, [statusFiltro, pagina, tamanhoPagina, modo, carregarOrdens]);
+
+  const possuiOsAguardandoAprovacao = ordens.some((item) => item.status === 'AGUARDANDO_APROVACAO');
+
+  useEffect(() => {
+    const aoRetomarFoco = () => {
+      if (document.visibilityState === 'visible') {
+        carregarOrdens(statusFiltro, pagina, tamanhoPagina, modo, true);
+      }
+    };
+
+    window.addEventListener('focus', aoRetomarFoco);
+    document.addEventListener('visibilitychange', aoRetomarFoco);
+
+    let intervaloId = null;
+    if (possuiOsAguardandoAprovacao) {
+      intervaloId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          carregarOrdens(statusFiltro, pagina, tamanhoPagina, modo, true);
+        }
+      }, 15000);
+    }
+
+    return () => {
+      window.removeEventListener('focus', aoRetomarFoco);
+      document.removeEventListener('visibilitychange', aoRetomarFoco);
+      if (intervaloId) {
+        window.clearInterval(intervaloId);
+      }
+    };
+  }, [statusFiltro, pagina, tamanhoPagina, modo, possuiOsAguardandoAprovacao, carregarOrdens]);
 
   return (
     <Stack spacing={3}>
