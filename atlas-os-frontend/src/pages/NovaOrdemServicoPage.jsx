@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Checkbox,
   CircularProgress,
+  Divider,
   FormControlLabel,
   InputAdornment,
   Paper,
@@ -19,15 +21,220 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import AddOutlined from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import { extrairProblemaApi } from '../api/apiClient';
 import { aparelhoService } from '../services/aparelhoService';
+import { celularService } from '../services/celularService';
 import { clienteService } from '../services/clienteService';
 import { ordemServicoService } from '../services/ordemServicoService';
 import { TOKENS } from '../theme/temaCorporativo';
 
 const ETAPAS = ['Selecionar Cliente', 'Selecionar Aparelho', 'Relato e Checklist'];
+
+function FormAparelhoInline({ clienteId, possuiAparelhos, aoCadastrar, aoCancelar }) {
+  const [erroForm, setErroForm] = useState('');
+  const [opcoesCelular, setOpcoesCelular] = useState([]);
+  const [carregandoCatalogo, setCarregandoCatalogo] = useState(false);
+  const [celularSelecionado, setCelularSelecionado] = useState(null);
+  const [buscaCatalogo, setBuscaCatalogo] = useState('');
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    defaultValues: {
+      celularId: null,
+      marca: '',
+      modelo: '',
+      cor: '',
+      imei: '',
+      numeroSerie: '',
+    },
+  });
+
+  const carregarCatalogo = useCallback(async (termo = '') => {
+    setCarregandoCatalogo(true);
+    try {
+      const lista = await celularService.buscarCatalogo({ fabricante: termo, page: 0, size: 20 });
+      setOpcoesCelular(lista);
+    } catch {
+      setOpcoesCelular([]);
+    } finally {
+      setCarregandoCatalogo(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      carregarCatalogo(buscaCatalogo);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [buscaCatalogo, carregarCatalogo]);
+
+  const aoSelecionarCelularCatalogo = (_, valor) => {
+    setCelularSelecionado(valor);
+    if (valor) {
+      setValue('celularId', valor.id, { shouldValidate: true });
+      setValue('marca', valor.fabricante || '', { shouldValidate: true });
+      setValue('modelo', valor.modelo || '', { shouldValidate: true });
+    } else {
+      setValue('celularId', null);
+    }
+  };
+
+  const aoSalvarAparelho = async (dados) => {
+    setErroForm('');
+    const payload = {
+      clienteId,
+      celularId: dados.celularId || null,
+      marca: dados.marca.trim(),
+      modelo: dados.modelo.trim(),
+      cor: dados.cor?.trim() || null,
+      imei: dados.imei?.trim() || null,
+      numeroSerie: dados.numeroSerie?.trim() || null,
+    };
+
+    try {
+      const criado = await aparelhoService.cadastrar(payload);
+      aoCadastrar(criado);
+    } catch (error) {
+      const problema = extrairProblemaApi(error);
+      if (problema.campos) {
+        Object.entries(problema.campos).forEach(([campo, mensagem]) => {
+          setError(campo, { type: 'server', message: String(mensagem) });
+        });
+      }
+      setErroForm(problema.mensagem);
+    }
+  };
+
+  return (
+    <Paper
+      variant="outlined"
+      sx={{ p: 2.5, bgcolor: TOKENS.bgCanvas, borderColor: TOKENS.borderSubtle }}
+    >
+      <form onSubmit={handleSubmit(aoSalvarAparelho)} noValidate>
+        <Stack spacing={2}>
+          <Box>
+            <Typography variant="subtitle1" fontWeight={600}>
+              Cadastrar Novo Aparelho
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {possuiAparelhos
+                ? 'Cadastre outro aparelho para este cliente sem sair da abertura de OS.'
+                : 'Este cliente ainda não possui aparelhos vinculados. Cadastre abaixo para prosseguir.'}
+            </Typography>
+          </Box>
+
+          {erroForm && (
+            <Alert severity="error" onClose={() => setErroForm('')}>
+              {erroForm}
+            </Alert>
+          )}
+
+          <Autocomplete
+            options={opcoesCelular}
+            value={celularSelecionado}
+            loading={carregandoCatalogo}
+            onChange={aoSelecionarCelularCatalogo}
+            onInputChange={(_, novoValor, reason) => {
+              if (reason === 'input') {
+                setBuscaCatalogo(novoValor);
+              }
+            }}
+            isOptionEqualToValue={(option, value) => option.id === value?.id}
+            getOptionLabel={(option) =>
+              option ? `${option.fabricante} ${option.modelo}`.trim() : ''
+            }
+            noOptionsText="Nenhum modelo encontrado no catálogo"
+            loadingText="Buscando no catálogo..."
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                size="small"
+                label="Buscar no catálogo de celulares (opcional)"
+                placeholder="Digite o fabricante (ex: Apple, Samsung)..."
+                helperText="Selecionar um modelo preenche automaticamente marca e modelo"
+              />
+            )}
+          />
+
+          <Divider />
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField
+              label="Marca"
+              size="small"
+              fullWidth
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
+              error={Boolean(errors.marca)}
+              helperText={errors.marca?.message}
+              {...register('marca', {
+                validate: (v) => Boolean(v?.trim()) || 'Informe a marca do aparelho.',
+              })}
+            />
+            <TextField
+              label="Modelo"
+              size="small"
+              fullWidth
+              required
+              slotProps={{ inputLabel: { shrink: true } }}
+              error={Boolean(errors.modelo)}
+              helperText={errors.modelo?.message}
+              {...register('modelo', {
+                validate: (v) => Boolean(v?.trim()) || 'Informe o modelo do aparelho.',
+              })}
+            />
+          </Stack>
+
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <TextField
+              label="Cor"
+              size="small"
+              fullWidth
+              error={Boolean(errors.cor)}
+              helperText={errors.cor?.message}
+              {...register('cor')}
+            />
+            <TextField
+              label="IMEI"
+              size="small"
+              fullWidth
+              error={Boolean(errors.imei)}
+              helperText={errors.imei?.message}
+              {...register('imei')}
+            />
+            <TextField
+              label="Número de Série"
+              size="small"
+              fullWidth
+              error={Boolean(errors.numeroSerie)}
+              helperText={errors.numeroSerie?.message}
+              {...register('numeroSerie')}
+            />
+          </Stack>
+
+          <Stack direction="row" justifyContent="flex-end" spacing={1.5}>
+            {possuiAparelhos && (
+              <Button variant="outlined" color="inherit" onClick={aoCancelar} disabled={isSubmitting}>
+                Cancelar
+              </Button>
+            )}
+            <Button type="submit" variant="contained" disabled={isSubmitting}>
+              {isSubmitting ? <CircularProgress size={20} color="inherit" /> : 'Salvar e Selecionar'}
+            </Button>
+          </Stack>
+        </Stack>
+      </form>
+    </Paper>
+  );
+}
 
 export function NovaOrdemServicoPage() {
   const navigate = useNavigate();
@@ -45,6 +252,7 @@ export function NovaOrdemServicoPage() {
   const [aparelhos, setAparelhos] = useState([]);
   const [carregandoAparelhos, setCarregandoAparelhos] = useState(false);
   const [aparelhoSelecionado, setAparelhoSelecionado] = useState(null);
+  const [exibirFormAparelho, setExibirFormAparelho] = useState(false);
 
   // Etapa 3 — Checklist + Relato
   const [checklist, setChecklist] = useState({
@@ -87,9 +295,13 @@ export function NovaOrdemServicoPage() {
   const carregarAparelhos = useCallback(async (clienteId) => {
     setCarregandoAparelhos(true);
     setErroGeral('');
+    setExibirFormAparelho(false);
     try {
       const lista = await aparelhoService.listarPorCliente(clienteId);
       setAparelhos(lista);
+      if (lista.length === 0) {
+        setExibirFormAparelho(true);
+      }
     } catch (error) {
       setErroGeral(extrairProblemaApi(error).mensagem);
     } finally {
@@ -249,9 +461,21 @@ export function NovaOrdemServicoPage() {
 
         {etapaAtiva === 1 && (
           <Stack spacing={2.5}>
-            <Typography variant="body2" color="text.secondary">
-              Cliente selecionado: <strong>{clienteSelecionado?.nome}</strong>
-            </Typography>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+              <Typography variant="body2" color="text.secondary">
+                Cliente selecionado: <strong>{clienteSelecionado?.nome}</strong>
+              </Typography>
+              {!carregandoAparelhos && !exibirFormAparelho && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  startIcon={<AddOutlined fontSize="small" />}
+                  onClick={() => setExibirFormAparelho(true)}
+                >
+                  Novo Aparelho
+                </Button>
+              )}
+            </Stack>
 
             {carregandoAparelhos ? (
               <Stack spacing={1.25}>
@@ -259,43 +483,56 @@ export function NovaOrdemServicoPage() {
                   <Skeleton key={i} variant="rounded" height={54} />
                 ))}
               </Stack>
-            ) : aparelhos.length === 0 ? (
-              <Alert severity="warning">
-                Este cliente ainda não possui aparelhos cadastrados. Vincule um aparelho na tela de Clientes.
-              </Alert>
             ) : (
-              <Stack spacing={1}>
-                {aparelhos.map((a) => {
-                  const selecionado = aparelhoSelecionado?.id === a.id;
-                  return (
-                    <Paper
-                      key={a.id}
-                      variant="outlined"
-                      onClick={() => setAparelhoSelecionado(a)}
-                      sx={{
-                        p: 1.5,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        borderColor: selecionado ? TOKENS.accent : TOKENS.borderSubtle,
-                        bgcolor: selecionado ? TOKENS.accentSoft : TOKENS.bgSurface,
-                      }}
-                    >
-                      <Stack direction="row" spacing={1.5} alignItems="center">
-                        <Radio checked={selecionado} size="small" />
-                        <Box>
-                          <Typography variant="body2" fontWeight={600}>
-                            {a.marca} {a.modelo}
-                          </Typography>
-                          <Typography className="dado-tecnico" color="text.secondary">
-                            IMEI: {a.imei || '—'} {a.cor ? `• ${a.cor}` : ''}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Paper>
-                  );
-                })}
-              </Stack>
+              <>
+                {exibirFormAparelho && (
+                  <FormAparelhoInline
+                    clienteId={clienteSelecionado?.id}
+                    possuiAparelhos={aparelhos.length > 0}
+                    aoCancelar={() => setExibirFormAparelho(false)}
+                    aoCadastrar={(novoAparelho) => {
+                      setAparelhos((prev) => [novoAparelho, ...prev]);
+                      setAparelhoSelecionado(novoAparelho);
+                      setExibirFormAparelho(false);
+                    }}
+                  />
+                )}
+
+                {aparelhos.length > 0 && (
+                  <Stack spacing={1}>
+                    {aparelhos.map((a) => {
+                      const selecionado = aparelhoSelecionado?.id === a.id;
+                      return (
+                        <Paper
+                          key={a.id}
+                          variant="outlined"
+                          onClick={() => setAparelhoSelecionado(a)}
+                          sx={{
+                            p: 1.5,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            borderColor: selecionado ? TOKENS.accent : TOKENS.borderSubtle,
+                            bgcolor: selecionado ? TOKENS.accentSoft : TOKENS.bgSurface,
+                          }}
+                        >
+                          <Stack direction="row" spacing={1.5} alignItems="center">
+                            <Radio checked={selecionado} size="small" />
+                            <Box>
+                              <Typography variant="body2" fontWeight={600}>
+                                {a.marca} {a.modelo}
+                              </Typography>
+                              <Typography className="dado-tecnico" color="text.secondary">
+                                IMEI: {a.imei || '—'} {a.cor ? `• ${a.cor}` : ''}
+                              </Typography>
+                            </Box>
+                          </Stack>
+                        </Paper>
+                      );
+                    })}
+                  </Stack>
+                )}
+              </>
             )}
 
             <Stack direction="row" justifyContent="space-between">
