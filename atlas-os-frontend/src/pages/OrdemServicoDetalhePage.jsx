@@ -102,9 +102,64 @@ export function OrdemServicoDetalhePage() {
     }
   }, [id]);
 
+  const atualizarOsSilenciosamente = useCallback(async () => {
+    try {
+      const detalhe = await ordemServicoService.buscarDetalhe(id);
+      setOs((anterior) => {
+        if (anterior && detalhe && anterior.status !== detalhe.status) {
+          const metaNovo = STATUS_OS_META[detalhe.status] || { rotulo: detalhe.status };
+          const mensagem =
+            detalhe.status === 'APROVADA'
+              ? 'Orçamento aprovado pelo cliente! Status atualizado automaticamente.'
+              : detalhe.status === 'CANCELADA'
+                ? 'Orçamento reprovado pelo cliente. Status atualizado automaticamente.'
+                : `Status da OS atualizado automaticamente para ${metaNovo.rotulo}.`;
+          setSnackbar({
+            aberto: true,
+            mensagem,
+            severidade: detalhe.status === 'APROVADA' ? 'success' : detalhe.status === 'CANCELADA' ? 'warning' : 'info',
+          });
+        }
+        return detalhe;
+      });
+    } catch {
+      // Falha silenciosa em polling/foco para não interromper a operação atual
+    }
+  }, [id]);
+
   useEffect(() => {
     carregarOs();
   }, [carregarOs]);
+
+  useEffect(() => {
+    if (!os?.id) return undefined;
+
+    const aoRetomarFoco = () => {
+      if (document.visibilityState === 'visible') {
+        atualizarOsSilenciosamente();
+      }
+    };
+
+    window.addEventListener('focus', aoRetomarFoco);
+    document.addEventListener('visibilitychange', aoRetomarFoco);
+
+    let intervaloId = null;
+    if (os.status === 'AGUARDANDO_APROVACAO') {
+      intervaloId = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          atualizarOsSilenciosamente();
+        }
+      }, 10000);
+    }
+
+    return () => {
+      window.removeEventListener('focus', aoRetomarFoco);
+      document.removeEventListener('visibilitychange', aoRetomarFoco);
+      if (intervaloId) {
+        window.clearInterval(intervaloId);
+      }
+    };
+  }, [os?.id, os?.status, atualizarOsSilenciosamente]);
 
   const executarTransicao = async (fn, mensagemSucesso) => {
     setExecutandoAcao(true);

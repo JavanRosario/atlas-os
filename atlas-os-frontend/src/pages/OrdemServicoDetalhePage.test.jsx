@@ -363,4 +363,53 @@ describe('OrdemServicoDetalhePage (FRONT-09)', () => {
     expect(openSpy.mock.calls[0][0]).toContain('https://wa.me/5521999887766?text=');
     expect(decodeURIComponent(openSpy.mock.calls[0][0])).toContain(`/acompanhar/${codigoPublico}`);
   });
+
+  it('deve atualizar status automaticamente sem F5 quando cliente aprovar orcamento e a aba receber foco (FRONT-21)', async () => {
+    const osAguardando = {
+      id: 30,
+      codigoPublico: '01950000-0000-7000-8000-000000000030',
+      status: 'AGUARDANDO_APROVACAO',
+      nomeCliente: 'Beatriz Ramos',
+      marcaAparelho: 'Apple',
+      modeloAparelho: 'iPhone 13',
+      relatoCliente: 'Troca de tela',
+      valorMaoDeObra: 350,
+      valorPecas: 0,
+      valorDesconto: 0,
+      valorTotal: 350,
+      historico: [],
+    };
+
+    const buscarSpy = vi
+      .spyOn(ordemServicoService, 'buscarDetalhe')
+      .mockResolvedValueOnce(osAguardando)
+      .mockResolvedValueOnce({
+        ...osAguardando,
+        status: 'APROVADA',
+      });
+
+    render(
+      <ThemeProvider theme={temaCorporativo}>
+        <MemoryRouter initialEntries={['/ordens-servico/30']}>
+          <AuthProvider
+            usuarioInicial={{ id: 1, nome: 'Atendente', email: 'atend@atlasos.com', perfil: 'ATENDENTE', nomeEmpresa: 'Loja A' }}
+          >
+            <Routes>
+              <Route path="/ordens-servico/:id" element={<OrdemServicoDetalhePage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText('Aguard. Aprovação')).toBeInTheDocument();
+
+    window.dispatchEvent(new Event('focus'));
+
+    await waitFor(() => {
+      expect(buscarSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText('Aprovada')).toBeInTheDocument();
+    expect(await screen.findByText(/orçamento aprovado pelo cliente! status atualizado automaticamente/i)).toBeInTheDocument();
+  });
 });
