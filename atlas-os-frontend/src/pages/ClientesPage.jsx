@@ -146,10 +146,10 @@ export function ClientesPage() {
       <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={2}>
         <Box>
           <Typography variant="h5" component="h1">
-            Clientes e Aparelhos
+            Clientes
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Gerencie os clientes da sua assistência e os dispositivos vinculados ao catálogo
+            Gerencie os clientes cadastrados na sua assistência técnica
           </Typography>
         </Box>
         <Button variant="contained" startIcon={<AddOutlined />} onClick={abrirCriacao}>
