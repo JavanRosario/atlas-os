@@ -1,5 +1,13 @@
 package com.atlasos.atlas_os_backend.infrastructure.springdoc;
 
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
@@ -60,6 +68,13 @@ public class SpringDocConfig {
                 .info(new Info()
                         .title("Atlas OS API")
                         .version("v1")
+                        .description("API REST do sistema Atlas OS"))
+                .components(new Components()
+                        .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
+                                .name(SECURITY_SCHEME_NAME)
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT")));
                         .description("""
                                 API REST da plataforma **Atlas OS** para gestão de assistências técnicas, catálogo de aparelhos e ordens de serviço.
 

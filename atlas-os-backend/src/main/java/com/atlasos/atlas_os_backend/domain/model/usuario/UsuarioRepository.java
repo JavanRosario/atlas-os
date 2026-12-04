@@ -1,27 +1,20 @@
 package com.atlasos.atlas_os_backend.domain.model.usuario;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
-    /**
-     * Busca por igualdade exata para aproveitar diretamente o índice B-Tree {@code uk_usuario_email}
-     * (evitando funções SQL como {@code LOWER(nm_email)} que invalidam o índice) e carrega a associação
-     * {@code empresa} antecipadamente via {@link EntityGraph} para prevenir N+1 e {@code LazyInitializationException}
-     * durante autenticação e validação de tenant.
-     * <p>
-     * Para entradas externas ainda não normalizadas, utilize {@link #buscarPorEmailNormalizado(String)}.
-     *
-     * @param email e-mail já em forma canônica
-     * @return usuário com {@code empresa} inicializada, ou vazio se inexistente
-     */
     @EntityGraph(attributePaths = "empresa")
     Optional<Usuario> findByEmail(String email);
+
+    @EntityGraph(attributePaths = "empresa")
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> buscarComEmpresaPorId(@Param("id") Long id);
 
     boolean existsByEmail(String email);
 

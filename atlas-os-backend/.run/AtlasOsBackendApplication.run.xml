@@ -1,5 +1,8 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="AtlasOsBackendApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <envs>
+      <env name="ATLAS_JWT_SECRET" value="ipKuosI8EVyVfB8YNuSQmdO0tl5L18r4WG4dWq_07LSSRHqDRApFU7eYTnOHjqa6" />
+    </envs>
     <module name="atlas-os-backend" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.atlasos.atlas_os_backend.AtlasOsBackendApplication" />
     <method v="2">

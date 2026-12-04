@@ -1,19 +1,102 @@
 package com.atlasos.atlas_os_backend.infrastructure.security;
 
+import com.atlasos.atlas_os_backend.presentation.v1.ApiBasePaths;
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
+@EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public Clock systemClock() {
+        return Clock.systemUTC();
+    }
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+        return configuration.getAuthenticationManager();
+    }
+
+    @Bean
+    public JwtEncoder jwtEncoder(JwtProperties properties) {
+        SecretKey secretKey = criarChaveHmac(properties.secretKey());
+        return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+    }
+
+    @Bean
+    @Primary
+    public JwtDecoder accessJwtDecoder(JwtProperties properties) {
+        return criarDecoderComTipo(properties, JwtTokenService.TIPO_ACCESS);
+    }
+
+    @Bean
+    @Qualifier("refreshJwtDecoder")
+    public JwtDecoder refreshJwtDecoder(JwtProperties properties) {
+        return criarDecoderComTipo(properties, JwtTokenService.TIPO_REFRESH);
+    }
+
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesConverter.setAuthoritiesClaimName(JwtTokenService.CLAIM_AUTHORITIES);
+        authoritiesConverter.setAuthorityPrefix("");
+
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+        return converter;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtDecoder accessJwtDecoder,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            ObjectMapper objectMapper
+    ) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -26,9 +109,100 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
-                        // TODO(AUTH-02): exigir autenticacao JWT nas rotas de API ao implementar o filtro de seguranca
-                        .anyRequest().permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                ApiBasePaths.AUTH_ROOT + "/login",
+                                ApiBasePaths.AUTH_ROOT + "/refresh",
+                                ApiBasePaths.AUTH_ROOT + "/esqueci-senha",
+                                ApiBasePaths.AUTH_ROOT + "/redefinir-senha"
+                        ).permitAll()
+                        .anyRequest().authenticated()
+                )
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt
+                                .decoder(accessJwtDecoder)
+                                .jwtAuthenticationConverter(jwtAuthenticationConverter)
+                        )
+                        .authenticationEntryPoint((request, response, ex) ->
+                                escreverProblemDetail(
+                                        response,
+                                        objectMapper,
+                                        HttpStatus.UNAUTHORIZED,
+                                        "Não autenticado",
+                                        "Token de acesso ausente, inválido ou expirado.",
+                                        request.getRequestURI()
+                                ))
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authEx) ->
+                                escreverProblemDetail(
+                                        response,
+                                        objectMapper,
+                                        HttpStatus.UNAUTHORIZED,
+                                        "Não autenticado",
+                                        "Autenticação obrigatória para acessar este recurso.",
+                                        request.getRequestURI()
+                                ))
+                        .accessDeniedHandler((request, response, deniedEx) ->
+                                escreverProblemDetail(
+                                        response,
+                                        objectMapper,
+                                        HttpStatus.FORBIDDEN,
+                                        "Acesso negado",
+                                        "Você não possui permissão para acessar este recurso.",
+                                        request.getRequestURI()
+                                ))
                 )
                 .build();
+    }
+
+    private JwtDecoder criarDecoderComTipo(JwtProperties properties, String tipoEsperado) {
+        SecretKey secretKey = criarChaveHmac(properties.secretKey());
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
+
+        OAuth2TokenValidator<Jwt> validadorPadrao = JwtValidators.createDefaultWithIssuer(properties.issuer());
+        OAuth2TokenValidator<Jwt> validadorTipo = jwt -> {
+            String tipo = jwt.getClaimAsString(JwtTokenService.CLAIM_TOKEN_TYPE);
+            if (tipoEsperado.equals(tipo)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            return OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error("invalid_token", "Tipo de token inválido para esta operação.", null));
+        };
+
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validadorPadrao, validadorTipo));
+        return decoder;
+    }
+
+    private SecretKey criarChaveHmac(String secret) {
+        return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
+
+    private void escreverProblemDetail(
+            HttpServletResponse response,
+            ObjectMapper objectMapper,
+            HttpStatus status,
+            String titulo,
+            String detalhe,
+            String requestUri
+    ) throws IOException {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detalhe);
+        problem.setTitle(titulo);
+        problem.setType(URI.create("https://atlas-os.com/erros/" + status.value()));
+        try {
+            problem.setInstance(new URI(null, null, requestUri, null));
+        } catch (Exception ignored) {
+            // Ignora URI malformada no cabeçalho de erro
+        }
+        problem.setProperty("timestamp", OffsetDateTime.now(ZoneOffset.UTC));
+
+        response.setStatus(status.value());
+        if (status == HttpStatus.UNAUTHORIZED) {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        }
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        objectMapper.writeValue(response.getWriter(), problem);
     }
 }
