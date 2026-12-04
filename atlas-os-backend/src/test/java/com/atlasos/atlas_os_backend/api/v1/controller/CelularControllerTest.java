@@ -189,5 +189,73 @@ class CelularControllerTest {
             assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(5);
             verifyNoMoreInteractions(celularQueryService);
         }
+
+        @Test
+        @DisplayName("Deve vincular anoLancamentoMinimo e lancamentosRecentes ao CelularFiltro")
+        void deveVincularAnoMinimoELancamentosRecentesAoFiltro() throws Exception {
+            Celular samsung = CelularTestDataBuilder.umCelularSamsung()
+                    .comId(2L)
+                    .construir();
+            Page<Celular> pagina = new PageImpl<>(List.of(samsung), PageRequest.of(0, 10), 1);
+
+            when(celularQueryService.buscarPaginado(any(CelularFiltro.class), any(Pageable.class)))
+                    .thenReturn(pagina);
+
+            mockMvc.perform(get(ApiBasePaths.CELULAR_ROOT + "/fabricante-paginado")
+                            .param("fabricante", "Samsung")
+                            .param("anoLancamentoMinimo", "2024")
+                            .param("lancamentosRecentes", "true")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1));
+
+            ArgumentCaptor<CelularFiltro> filtroCaptor = ArgumentCaptor.forClass(CelularFiltro.class);
+            verify(celularQueryService).buscarPaginado(filtroCaptor.capture(), any(Pageable.class));
+            assertThat(filtroCaptor.getValue().fabricante()).isEqualTo("Samsung");
+            assertThat(filtroCaptor.getValue().anoLancamentoMinimo()).isEqualTo(2024);
+            assertThat(filtroCaptor.getValue().lancamentosRecentes()).isTrue();
+            verifyNoMoreInteractions(celularQueryService);
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/v1/celulares/marcas")
+    class ListarMarcas {
+
+        @Test
+        @DisplayName("Deve retornar 200 OK com lista ordenada de marcas distintas")
+        void deveRetornar200ComListaDeMarcasOrdenadas() throws Exception {
+            when(celularQueryService.listarMarcas())
+                    .thenReturn(List.of("Apple", "Motorola", "Samsung"));
+
+            mockMvc.perform(get(ApiBasePaths.CELULAR_ROOT + "/marcas")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$").isArray())
+                    .andExpect(jsonPath("$.length()").value(3))
+                    .andExpect(jsonPath("$[0]").value("Apple"))
+                    .andExpect(jsonPath("$[1]").value("Motorola"))
+                    .andExpect(jsonPath("$[2]").value("Samsung"));
+
+            verify(celularQueryService).listarMarcas();
+            verifyNoMoreInteractions(celularQueryService);
+        }
+
+        @Test
+        @DisplayName("Deve retornar 200 OK com lista vazia quando não houver marcas")
+        void deveRetornar200ComListaVazia_QuandoNaoHouverMarcas() throws Exception {
+            when(celularQueryService.listarMarcas()).thenReturn(List.of());
+
+            mockMvc.perform(get(ApiBasePaths.CELULAR_ROOT + "/marcas")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$").isArray())
+                    .andExpect(jsonPath("$.length()").value(0));
+
+            verify(celularQueryService).listarMarcas();
+            verifyNoMoreInteractions(celularQueryService);
+        }
     }
 }

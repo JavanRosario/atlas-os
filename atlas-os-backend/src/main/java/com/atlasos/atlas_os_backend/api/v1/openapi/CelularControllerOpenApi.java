@@ -91,7 +91,7 @@ public interface CelularControllerOpenApi {
     @PageableParameter
     @Operation(
             summary = "Pesquisa celulares paginados por filtro",
-            description = "Retorna uma página de celulares filtrada opcionalmente pelo fabricante (busca parcial sem distinção entre maiúsculas e minúsculas)."
+            description = "Retorna uma página de celulares filtrada opcionalmente por fabricante (parcial case-insensitive), ano mínimo de lançamento e lançamentos recentes (últimos 24 meses)."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Página de celulares retornada com sucesso"),
@@ -116,4 +116,21 @@ public interface CelularControllerOpenApi {
             @Parameter(hidden = true) Pageable pageable,
             @ParameterObject CelularFiltro filtro
     );
+
+    @Operation(
+            summary = "Lista marcas distintas do catálogo",
+            description = "Retorna todas as marcas (fabricantes) distintas presentes no catálogo global em ordem alfabética."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de marcas retornada com sucesso"),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Não autenticado",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(ref = "#/components/schemas/ProblemDetail")
+                    )
+            )
+    })
+    List<String> listarMarcas();
 }

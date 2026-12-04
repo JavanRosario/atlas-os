@@ -1,7 +1,6 @@
 package com.atlasos.atlas_os_backend.domain.service;
 
 import com.atlasos.atlas_os_backend.domain.filter.CelularFiltro;
-
 import com.atlasos.atlas_os_backend.domain.model.Celular;
 import com.atlasos.atlas_os_backend.domain.exception.CelularNaoEncontradoException;
 import org.springframework.data.domain.Page;
@@ -31,12 +30,18 @@ public interface CelularQueryService {
     List<Celular> listar();
 
     /**
-     * Executa consulta paginada aplicando filtro dinâmico parcial e case-insensitive sobre {@code fabricante};
-     * filtros nulos ou em branco retornam o catálogo completo paginado.
+     * Executa consulta paginada aplicando filtros dinâmicos sobre {@code fabricante}, ano mínimo e lançamentos recentes.
      *
      * @param filtro   critérios opcionais de pesquisa
      * @param pageable configuração de página, tamanho e ordenação
      * @return página de celulares correspondente ao filtro
      */
     Page<Celular> buscarPaginado(CelularFiltro filtro, Pageable pageable);
+
+    /**
+     * Lista as marcas (fabricantes) distintas cadastradas no catálogo global, em ordem alfabética.
+     *
+     * @return lista ordenada de fabricantes distintos
+     */
+    List<String> listarMarcas();
 }
