@@ -13,6 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("production")
 @TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:h2:mem:prod_profile_db;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
         "SPRING_DATASOURCE_URL=jdbc:h2:mem:prod_profile_db;DB_CLOSE_DELAY=-1",
         "SPRING_DATASOURCE_USERNAME=sa",
         "SPRING_DATASOURCE_PASSWORD=",
